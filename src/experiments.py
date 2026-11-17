@@ -1,0 +1,90 @@
+"""Per-run artifacts + the experiments.csv log.
+
+Each run writes runs/<exp_id>/:
+    oof.csv                 id, fold, is_fraud, oof   (out-of-fold predictions, for blending/stacking)
+    submission.csv          id, is_fraud              (mean of the 5 fold models on test)
+    params.json             everything needed to reproduce the run
+    feature_importance.csv  mean gain share over folds
+
+experiments.csv gets one row per run. public_lb stays empty until you submit, then:
+    python -m src.experiments --lb exp001 0.91234
+"""
+import argparse
+import json
+import re
+from datetime import datetime
+
+import numpy as np
+import pandas as pd
+
+from . import config as C
+
+LOG_COLUMNS = ["exp_id", "date", "change", "cv_auc", "cv_std", "public_lb", "n_features", "run_dir"]
+
+
+def read_log() -> pd.DataFrame:
+    if C.EXPERIMENTS_CSV.exists():
+        return pd.read_csv(C.EXPERIMENTS_CSV, dtype={"public_lb": "float64"})
+    return pd.DataFrame(columns=LOG_COLUMNS)
+
+
+def next_exp_id() -> str:
+    """One past the highest id in experiments.csv or runs/ (so a crashed run never gets reused)."""
+    run_dirs = [p.name for p in C.RUNS_DIR.glob("exp*")] if C.RUNS_DIR.exists() else []
+    ids = [*map(str, read_log()["exp_id"]), *run_dirs]
+    nums = [int(m.group(1)) for e in ids if (m := re.fullmatch(r"exp(\d+)", e))]
+    return f"exp{max(nums, default=0) + 1:03d}"
+
+
+def make_submission(test: pd.DataFrame, test_pred: np.ndarray) -> pd.DataFrame:
+    """Submission in sample_submission's row order, with sanity checks."""
+    sub = pd.read_csv(C.SAMPLE_SUB_CSV)
+    assert sub[C.ID].equals(test[C.ID].reset_index(drop=True)), "test ids differ from sample_submission"
+    assert len(test_pred) == len(sub) and np.isfinite(test_pred).all(), "bad test predictions"
+    assert ((test_pred >= 0) & (test_pred <= 1)).all(), "predictions outside [0, 1]"
+    sub[C.TARGET] = test_pred
+    return sub
+
+
+def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, result: dict, params: dict) -> pd.DataFrame:
+    run_dir = C.RUNS_DIR / exp_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+
+    pd.DataFrame({C.ID: train[C.ID].to_numpy(), "fold": result["fold"],
+                  C.TARGET: train[C.TARGET].to_numpy(), "oof": result["oof"]}).to_csv(run_dir / "oof.csv", index=False)
+
+    sub = make_submission(test, result["test_pred"])
+    sub.to_csv(run_dir / "submission.csv", index=False)
+    sub.to_csv(C.SUBMISSION_CSV, index=False)
+
+    imp = pd.concat([i["importance"] for i in result["infos"]], axis=1).mean(axis=1)
+    (imp / imp.sum()).sort_values(ascending=False).rename("gain_share").to_csv(
+        run_dir / "feature_importance.csv", index_label="feature")
+
+    params = {**params, "change": change, "oof_auc": result["oof_auc"], "fold_aucs": result["fold_aucs"],
+              "best_iterations": [i.get("best_iteration") for i in result["infos"]]}
+    (run_dir / "params.json").write_text(json.dumps(params, indent=2, default=str))
+
+    row = dict(exp_id=exp_id, date=datetime.now().strftime("%Y-%m-%d %H:%M"), change=change,
+               cv_auc=round(result["oof_auc"], 6), cv_std=round(float(np.std(result["fold_aucs"])), 6),
+               public_lb=np.nan, n_features=result["infos"][0]["n_features"], run_dir=f"runs/{exp_id}")
+    log = read_log()
+    log = pd.DataFrame([row]) if log.empty else pd.concat([log, pd.DataFrame([row])], ignore_index=True)
+    log = log[LOG_COLUMNS]
+    log.to_csv(C.EXPERIMENTS_CSV, index=False)
+    return log
+
+
+def set_public_lb(exp_id: str, score: float) -> None:
+    log = read_log()
+    assert (log["exp_id"] == exp_id).any(), f"{exp_id} not in {C.EXPERIMENTS_CSV.name}"
+    log.loc[log["exp_id"] == exp_id, "public_lb"] = score
+    log.to_csv(C.EXPERIMENTS_CSV, index=False)
+    print(log.to_string(index=False))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Record a public LB score in experiments.csv")
+    ap.add_argument("--lb", nargs=2, metavar=("EXP_ID", "SCORE"), required=True)
+    a = ap.parse_args()
+    set_public_lb(a.lb[0], float(a.lb[1]))

@@ -1,0 +1,42 @@
+# Kaggle Playground S6E11 — credit card fraud (ROC AUC)
+
+## Setup
+```bash
+brew install libomp                      # macOS only, required by LightGBM
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+Put `train.csv`, `test.csv`, `sample_submission.csv` in `data/`.
+
+## Workflow
+```bash
+.venv/bin/python -m src.eda                                   # EDA -> reports/
+.venv/bin/python -m pytest -q                                 # leakage + fold tests
+.venv/bin/python -m src.train --change "what changed"         # 5-fold CV run
+.venv/bin/python -m src.train --change "+ TE of X" --te X     # with in-fold target encoding
+.venv/bin/python -m src.experiments --lb exp001 0.95          # record public LB after submitting
+```
+
+Each run writes `runs/expNNN/` (`oof.csv`, `submission.csv`, `params.json`,
+`feature_importance.csv`), appends a row to `experiments.csv`, and overwrites the root
+`submission.csv` with its predictions.
+
+## Layout
+| file | role |
+|---|---|
+| `src/config.py` | paths, id/target names, `N_FOLDS=5`, `SEED=42` |
+| `src/data.py` | load CSVs; bools → 0/1, categoricals share one dtype across train/test |
+| `src/features.py` | `add_features` (target-free) and `InFoldTargetEncoder` (fold-only) |
+| `src/cv.py` | fixed StratifiedKFold split (`data/folds.csv`) and the CV loop |
+| `src/models.py` | LightGBM params and fit/predict wrapper |
+| `src/experiments.py` | run artifacts, `experiments.csv`, LB recording |
+| `src/train.py` | entry point for one experiment |
+| `tests/test_leakage.py` | proves fold-k predictions ignore fold-k labels |
+
+## Rules
+- Anything fitted on the target goes through `run_cv(..., fold_transform=...)`, which only
+  ever sees training-fold labels. Never compute target statistics in `add_features`.
+- All experiments share `data/folds.csv`, so OOF files line up for blending.
+- Public LB is a small, noisy slice of test (train/test are indistinguishable; adversarial
+  AUC 0.499). Trust CV. All runs share the same folds, so judge a change fold by fold
+  (`fold_aucs` in each `params.json`): a small gain on all 5 folds is likely real, a mixed
+  result is likely noise.

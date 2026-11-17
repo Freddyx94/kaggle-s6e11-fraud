@@ -1,0 +1,13 @@
+# Competition data may not be redistributed (Kaggle rules). Includes data/folds.csv,
+# which is regenerated from the fixed seed.
+data/
+
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+
+# Large, regenerable outputs. params.json and feature_importance.csv stay tracked.
+submission.csv
+runs/**/oof.csv
+runs/**/submission.csv
