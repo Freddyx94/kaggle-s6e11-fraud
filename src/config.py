@@ -11,7 +11,7 @@ TEST_CSV = DATA_DIR / "test.csv"
 SAMPLE_SUB_CSV = DATA_DIR / "sample_submission.csv"
 FOLDS_CSV = DATA_DIR / "folds.csv"            # fixed fold assignment shared by every experiment
 EXPERIMENTS_CSV = ROOT / "experiments.csv"
-SUBMISSION_CSV = ROOT / "submission.csv"      # latest run's submission (each run also keeps its own copy)
+SUBMISSION_CSV = ROOT / "submission.csv"      # best-CV run's submission (each run also keeps its own copy)
 
 ID = "id"
 TARGET = "is_fraud"

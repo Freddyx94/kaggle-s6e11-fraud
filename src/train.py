@@ -3,7 +3,8 @@
     python -m src.train --change "LightGBM baseline: raw features, native categoricals"
     python -m src.train --change "+ in-fold TE of card_age_months" --te card_age_months
 
-Writes submission.csv at the project root (latest run); every run also keeps its own copy.
+Every run keeps runs/<exp_id>/submission.csv; the root submission.csv is replaced only when
+the run beats the best CV AUC so far.
 """
 import argparse
 import time
@@ -35,12 +36,14 @@ def main() -> None:
     params = dict(model="lightgbm", lgb_params=LGB_PARAMS, num_boost_round=NUM_BOOST_ROUND,
                   early_stopping_rounds=EARLY_STOPPING_ROUNDS, features=features, te_cols=args.te,
                   n_folds=C.N_FOLDS, fold_seed=C.SEED)
-    log = save_run(exp_id, args.change, train, test, result, params)
+    log, is_best = save_run(exp_id, args.change, train, test, result, params)
 
     fa = result["fold_aucs"]
     print(f"\nOOF AUC {result['oof_auc']:.5f} | fold mean {sum(fa) / len(fa):.5f} "
           f"(min {min(fa):.5f}, max {max(fa):.5f}) | {time.time() - t0:.0f}s")
-    print(f"saved runs/{exp_id}/ and {C.SUBMISSION_CSV.name}\n")
+    root = C.SUBMISSION_CSV.name
+    print(f"saved runs/{exp_id}/ -- " + (f"new best CV, also written to {root}" if is_best
+                                         else f"not the best CV, {root} left unchanged") + "\n")
     print(log.tail(5).to_string(index=False))
 
 

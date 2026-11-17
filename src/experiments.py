@@ -6,6 +6,8 @@ Each run writes runs/<exp_id>/:
     params.json             everything needed to reproduce the run
     feature_importance.csv  mean gain share over folds
 
+The root submission.csv is replaced only when a run beats the best CV AUC so far.
+
 experiments.csv gets one row per run. public_lb stays empty until you submit, then:
     python -m src.experiments --lb exp001 0.91234
 """
@@ -46,7 +48,9 @@ def make_submission(test: pd.DataFrame, test_pred: np.ndarray) -> pd.DataFrame:
     return sub
 
 
-def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, result: dict, params: dict) -> pd.DataFrame:
+def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, result: dict,
+             params: dict) -> tuple[pd.DataFrame, bool]:
+    """Write runs/<exp_id>/, append to experiments.csv; returns (log, is_best_cv_so_far)."""
     run_dir = C.RUNS_DIR / exp_id
     run_dir.mkdir(parents=True, exist_ok=False)
 
@@ -55,7 +59,10 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
 
     sub = make_submission(test, result["test_pred"])
     sub.to_csv(run_dir / "submission.csv", index=False)
-    sub.to_csv(C.SUBMISSION_CSV, index=False)
+    prev_best = pd.to_numeric(read_log()["cv_auc"]).max()  # NaN before the first run
+    is_best = not prev_best >= result["oof_auc"]
+    if is_best:  # the root submission.csv always holds the best-CV run
+        sub.to_csv(C.SUBMISSION_CSV, index=False)
 
     imp = pd.concat([i["importance"] for i in result["infos"]], axis=1).mean(axis=1)
     (imp / imp.sum()).sort_values(ascending=False).rename("gain_share").to_csv(
@@ -72,7 +79,7 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
     log = pd.DataFrame([row]) if log.empty else pd.concat([log, pd.DataFrame([row])], ignore_index=True)
     log = log[LOG_COLUMNS]
     log.to_csv(C.EXPERIMENTS_CSV, index=False)
-    return log
+    return log, is_best
 
 
 def set_public_lb(exp_id: str, score: float) -> None:

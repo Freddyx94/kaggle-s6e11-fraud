@@ -1,3 +1,4 @@
 exp_id,date,change,cv_auc,cv_std,public_lb,n_features,run_dir
 exp001,2026-11-17 08:43,"LightGBM baseline: 24 raw features, native categoricals, lr 0.05, 31 leaves, ES 200",0.946503,0.003123,0.94655,24,runs/exp001
 exp002,2026-11-17 09:10,learning rate 0.05 -> 0.02 (else = exp001),0.946695,0.003195,,24,runs/exp002
+exp003,2026-11-17 09:23,"+ in-fold TE of merchant_risk_score, velocity_score (else = exp002)",0.946585,0.003191,,26,runs/exp003

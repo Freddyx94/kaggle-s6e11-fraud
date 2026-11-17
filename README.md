@@ -17,8 +17,8 @@ Put `train.csv`, `test.csv`, `sample_submission.csv` in `data/`.
 ```
 
 Each run writes `runs/expNNN/` (`oof.csv`, `submission.csv`, `params.json`,
-`feature_importance.csv`), appends a row to `experiments.csv`, and overwrites the root
-`submission.csv` with its predictions.
+`feature_importance.csv`) and appends a row to `experiments.csv`. The root `submission.csv`
+is replaced only when a run beats the best CV AUC so far, so it always holds the best run.
 
 ## Layout
 | file | role |
