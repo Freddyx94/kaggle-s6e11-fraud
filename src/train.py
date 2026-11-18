@@ -2,6 +2,7 @@
 
     python -m src.train --change "LightGBM baseline: raw features, native categoricals"
     python -m src.train --change "+ in-fold TE of card_age_months" --te card_age_months
+    python -m src.train --change "CatBoost, same features" --model catboost
 
 Every run keeps runs/<exp_id>/submission.csv; the root submission.csv is replaced only when
 the run beats the best CV AUC so far.
@@ -14,13 +15,19 @@ from .cv import run_cv
 from .data import load_data
 from .experiments import next_exp_id, save_run
 from .features import InFoldTargetEncoder, add_features
-from .models import EARLY_STOPPING_ROUNDS, LGB_PARAMS, NUM_BOOST_ROUND, make_lgbm
+from .models import CAT_PARAMS, EARLY_STOPPING_ROUNDS, LGB_PARAMS, NUM_BOOST_ROUND, make_catboost, make_lgbm
+
+MODELS = {  # --model name -> (factory, model params recorded in params.json)
+    "lightgbm": (make_lgbm, dict(lgb_params=LGB_PARAMS)),
+    "catboost": (make_catboost, dict(cat_params=CAT_PARAMS)),
+}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--change", required=True, help="what this run changes (goes into experiments.csv)")
     ap.add_argument("--te", nargs="*", default=[], metavar="COL", help="columns to target-encode inside each fold")
+    ap.add_argument("--model", choices=list(MODELS), default="lightgbm")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -30,10 +37,11 @@ def main() -> None:
     fold_transform = InFoldTargetEncoder(args.te) if args.te else None
 
     exp_id = next_exp_id()
-    print(f"{exp_id}: {args.change}\n{len(features)} input features, in-fold TE on: {args.te or 'none'}")
-    result = run_cv(train, test, features, make_lgbm(), fold_transform)
+    make_model, model_params = MODELS[args.model]
+    print(f"{exp_id} [{args.model}]: {args.change}\n{len(features)} input features, in-fold TE on: {args.te or 'none'}")
+    result = run_cv(train, test, features, make_model(), fold_transform)
 
-    params = dict(model="lightgbm", lgb_params=LGB_PARAMS, num_boost_round=NUM_BOOST_ROUND,
+    params = dict(model=args.model, **model_params, num_boost_round=NUM_BOOST_ROUND,
                   early_stopping_rounds=EARLY_STOPPING_ROUNDS, features=features, te_cols=args.te,
                   n_folds=C.N_FOLDS, fold_seed=C.SEED)
     log, is_best = save_run(exp_id, args.change, train, test, result, params)

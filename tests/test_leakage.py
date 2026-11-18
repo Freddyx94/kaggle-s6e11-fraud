@@ -1,8 +1,9 @@
-"""Leakage tests for the CV loop and the in-fold target encoder.
+"""Leakage tests for the CV loop, the in-fold target encoder and each model.
 
 Core check: fold k's validation predictions must not depend on fold k's validation labels.
 Fold 0 is trained twice - with the real labels, and with fold 0's labels replaced by random
-ones - and its validation predictions must be identical. Positive control: target encoding
+ones - and its validation predictions must be identical. Run for every model: for CatBoost this
+also covers its built-in categorical target statistics. Positive control: target encoding
 computed on all train rows before splitting (the classic leak) must be caught by the same check.
 
     .venv/bin/python -m pytest -q
@@ -15,10 +16,15 @@ from src import config as C
 from src.cv import get_folds, run_cv
 from src.data import FEATURES, load_data
 from src.features import InFoldTargetEncoder
-from src.models import make_lgbm
+from src.models import make_catboost, make_lgbm
 
 TE_COLS = ["merchant_category", "card_age_months"]  # one categorical, one numeric-as-category
 FAST_LGB = dict(learning_rate=0.1, num_leaves=15, deterministic=True, force_row_wise=True, num_threads=4)
+FAST_CAT = dict(learning_rate=0.1, depth=4, thread_count=4)
+MODELS = {  # no early stopping, so the validation fold is never passed to the model
+    "lightgbm": lambda: make_lgbm(FAST_LGB, num_boost_round=100, early_stopping_rounds=None),
+    "catboost": lambda: make_catboost(FAST_CAT, iterations=100, early_stopping_rounds=None),
+}
 
 
 @pytest.fixture(scope="module")
@@ -41,9 +47,8 @@ def randomize_fold0_labels(train, fold):
     return out
 
 
-def fold0_valid_preds(train, test, fold, features, fold_transform=None):
-    fit = make_lgbm(FAST_LGB, num_boost_round=100, early_stopping_rounds=None)
-    res = run_cv(train, test, features, fit, fold_transform, fold=fold, folds_to_run=[0], verbose=False)
+def fold0_valid_preds(train, test, fold, features, fold_transform=None, model="lightgbm"):
+    res = run_cv(train, test, features, MODELS[model](), fold_transform, fold=fold, folds_to_run=[0], verbose=False)
     return res["oof"][fold == 0]
 
 
@@ -57,11 +62,12 @@ def global_target_encoding(train, test):
     return train, test
 
 
-def test_in_fold_target_encoding_ignores_validation_labels(small):
+@pytest.mark.parametrize("model", list(MODELS))
+def test_fold_predictions_ignore_validation_labels(small, model):
     train, test, fold = small
     te = InFoldTargetEncoder(TE_COLS)
-    real = fold0_valid_preds(train, test, fold, FEATURES, te)
-    randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, FEATURES, te)
+    real = fold0_valid_preds(train, test, fold, FEATURES, te, model)
+    randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, FEATURES, te, model)
     assert np.isfinite(real).all() and real.std() > 0, "fold 0 produced no usable predictions"
     np.testing.assert_array_equal(real, randomized)
 

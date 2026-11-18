@@ -1,0 +1,60 @@
+{
+  "model": "catboost",
+  "cat_params": {
+    "loss_function": "Logloss",
+    "eval_metric": "AUC",
+    "learning_rate": 0.05,
+    "depth": 6,
+    "l2_leaf_reg": 3.0,
+    "random_seed": 42,
+    "allow_writing_files": false,
+    "verbose": 0
+  },
+  "num_boost_round": 10000,
+  "early_stopping_rounds": 200,
+  "features": [
+    "amount_usd",
+    "hours_since_last_txn",
+    "txn_count_last_24h",
+    "distance_from_home_km",
+    "card_age_months",
+    "customer_age",
+    "account_balance_usd",
+    "cvv_retry_count",
+    "velocity_score",
+    "time_of_day_hour",
+    "day_of_week",
+    "merchant_risk_score",
+    "prior_disputes",
+    "merchant_category",
+    "card_type",
+    "auth_method",
+    "channel",
+    "device_type",
+    "is_foreign_transaction",
+    "is_new_merchant",
+    "used_vpn",
+    "ip_country_mismatch",
+    "billing_shipping_mismatch",
+    "is_ai_generated_scam_attempt"
+  ],
+  "te_cols": [],
+  "n_folds": 5,
+  "fold_seed": 42,
+  "change": "CatBoost: lr 0.05, depth 6, l2 3, native categoricals, 24 raw features",
+  "oof_auc": 0.9460935935529632,
+  "fold_aucs": [
+    0.9445662459125121,
+    0.9474626182110207,
+    0.9505519492016054,
+    0.9463643630713039,
+    0.9419310050789621
+  ],
+  "best_iterations": [
+    1661,
+    1301,
+    1012,
+    1474,
+    1744
+  ]
+}

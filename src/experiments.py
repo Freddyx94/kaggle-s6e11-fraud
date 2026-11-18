@@ -26,8 +26,13 @@ LOG_COLUMNS = ["exp_id", "date", "change", "cv_auc", "cv_std", "public_lb", "n_f
 
 def read_log() -> pd.DataFrame:
     if C.EXPERIMENTS_CSV.exists():
-        return pd.read_csv(C.EXPERIMENTS_CSV, dtype={"public_lb": "float64"})
+        return _tidy(pd.read_csv(C.EXPERIMENTS_CSV, dtype={"public_lb": "float64"}))
     return pd.DataFrame(columns=LOG_COLUMNS)
+
+
+def _tidy(log: pd.DataFrame) -> pd.DataFrame:
+    """Whole-number n_features, blank for blends (which have no feature count)."""
+    return log.assign(n_features=pd.to_numeric(log["n_features"]).astype("Int64"))
 
 
 def next_exp_id() -> str:
@@ -64,9 +69,11 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
     if is_best:  # the root submission.csv always holds the best-CV run
         sub.to_csv(C.SUBMISSION_CSV, index=False)
 
-    imp = pd.concat([i["importance"] for i in result["infos"]], axis=1).mean(axis=1)
-    (imp / imp.sum()).sort_values(ascending=False).rename("gain_share").to_csv(
-        run_dir / "feature_importance.csv", index_label="feature")
+    importances = [i["importance"] for i in result["infos"] if "importance" in i]  # blends have none
+    if importances:
+        imp = pd.concat(importances, axis=1).mean(axis=1)
+        (imp / imp.sum()).sort_values(ascending=False).rename("gain_share").to_csv(
+            run_dir / "feature_importance.csv", index_label="feature")
 
     params = {**params, "change": change, "oof_auc": result["oof_auc"], "fold_aucs": result["fold_aucs"],
               "best_iterations": [i.get("best_iteration") for i in result["infos"]]}
@@ -74,10 +81,10 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
 
     row = dict(exp_id=exp_id, date=datetime.now().strftime("%Y-%m-%d %H:%M"), change=change,
                cv_auc=round(result["oof_auc"], 6), cv_std=round(float(np.std(result["fold_aucs"])), 6),
-               public_lb=np.nan, n_features=result["infos"][0]["n_features"], run_dir=f"runs/{exp_id}")
+               public_lb=np.nan, n_features=result["infos"][0].get("n_features", np.nan), run_dir=f"runs/{exp_id}")
     log = read_log()
     log = pd.DataFrame([row]) if log.empty else pd.concat([log, pd.DataFrame([row])], ignore_index=True)
-    log = log[LOG_COLUMNS]
+    log = _tidy(log[LOG_COLUMNS])
     log.to_csv(C.EXPERIMENTS_CSV, index=False)
     return log, is_best
 

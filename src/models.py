@@ -47,3 +47,46 @@ def make_lgbm(params: dict | None = None, num_boost_round: int = NUM_BOOST_ROUND
         return model.predict(X_va, num_iteration=best), model.predict(X_te, num_iteration=best), info
 
     return fit_predict
+
+
+CAT_PARAMS = dict(
+    loss_function="Logloss",
+    eval_metric="AUC",
+    learning_rate=0.05,
+    depth=6,
+    l2_leaf_reg=3.0,
+    random_seed=C.SEED,
+    allow_writing_files=False,
+    verbose=0,
+)
+
+
+def make_catboost(params: dict | None = None, iterations: int = NUM_BOOST_ROUND,
+                  early_stopping_rounds: int | None = EARLY_STOPPING_ROUNDS):
+    """CatBoost with its built-in categorical handling (ordered target statistics).
+
+    Those statistics are a form of target encoding; CatBoost computes them from the rows passed
+    to fit() - the training fold - only. The validation fold is used for early stopping only.
+    Categoricals are passed as integer codes (one shared dtype for train/test, see data.py).
+    """
+    from catboost import CatBoostClassifier, Pool  # imported here so LightGBM runs don't need it
+
+    params = {**CAT_PARAMS, **(params or {})}
+
+    def fit_predict(X_tr, y_tr, X_va, y_va, X_te):
+        cats = [c for c in X_tr.columns if isinstance(X_tr[c].dtype, pd.CategoricalDtype)]
+
+        def pool(X, y=None):
+            return Pool(X.assign(**{c: X[c].cat.codes.astype("int32") for c in cats}), y, cat_features=cats)
+
+        model = CatBoostClassifier(iterations=iterations, **params)
+        fit_kw = {}
+        if early_stopping_rounds:
+            fit_kw = dict(eval_set=pool(X_va, y_va), early_stopping_rounds=early_stopping_rounds,
+                          use_best_model=True)
+        model.fit(pool(X_tr, y_tr), **fit_kw)
+        info = dict(best_iteration=model.tree_count_, n_features=X_tr.shape[1],
+                    importance=pd.Series(model.get_feature_importance(), index=X_tr.columns))
+        return model.predict_proba(pool(X_va))[:, 1], model.predict_proba(pool(X_te))[:, 1], info
+
+    return fit_predict

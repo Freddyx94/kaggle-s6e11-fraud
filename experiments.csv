@@ -2,3 +2,6 @@ exp_id,date,change,cv_auc,cv_std,public_lb,n_features,run_dir
 exp001,2026-11-17 08:43,"LightGBM baseline: 24 raw features, native categoricals, lr 0.05, 31 leaves, ES 200",0.946503,0.003123,0.94655,24,runs/exp001
 exp002,2026-11-17 09:10,learning rate 0.05 -> 0.02 (else = exp001),0.946695,0.003195,,24,runs/exp002
 exp003,2026-11-17 09:23,"+ in-fold TE of merchant_risk_score, velocity_score (else = exp002)",0.946585,0.003191,,26,runs/exp003
+exp004,2026-11-18 08:58,"CatBoost: lr 0.05, depth 6, l2 3, native categoricals, 24 raw features",0.946094,0.002879,,24,runs/exp004
+exp005,2026-11-18 08:58,"blend: LightGBM exp002 + CatBoost exp004 (rank average, OOF-chosen weights)",0.94699,0.003073,,,runs/exp005
+exp006,2026-11-18 08:59,"blend: exp002 + exp003 (LGBM with TE) + exp004 (CatBoost), rank average",0.947114,0.003082,0.94737,,runs/exp006
