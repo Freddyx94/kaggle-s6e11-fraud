@@ -1,8 +1,10 @@
 """Feature engineering, split by whether the target is involved.
 
-1. add_features(df)       target-free, row-wise. Safe to run once on train and test before CV.
-2. InFoldTargetEncoder    uses labels, so it is only ever called inside the CV loop
-                          (run_cv's fold_transform hook) with the training fold's labels.
+1. add_features(train, test, groups)  target-free. May use train+test *feature* values (e.g. how
+                                      often a value occurs) but never labels, so it is safe to
+                                      run once before CV. Groups are switched on with --fe.
+2. InFoldTargetEncoder                uses labels, so it is only ever called inside the CV loop
+                                      (run_cv's fold_transform hook) with the training fold's labels.
 """
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold
@@ -11,9 +13,41 @@ from sklearn.preprocessing import TargetEncoder
 from . import config as C
 
 
-def add_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Target-free engineered features. Baseline: raw columns only."""
-    return df
+def _spend_ratio(train, test, both):
+    """Purchase size relative to the account balance."""
+    for df in (train, test):
+        df["spend_ratio"] = df["amount_usd"] / df["account_balance_usd"]
+
+
+def _amount_vs_category(train, test, both):
+    """Amount relative to the median amount in the same merchant_category."""
+    median = both.groupby("merchant_category", observed=True)["amount_usd"].median()
+    for df in (train, test):
+        df["amount_vs_category"] = df["amount_usd"] / df["merchant_category"].map(median).astype("float64")
+
+
+def _value_counts(train, test, both):
+    """How often each exact value occurs (train+test), for the two strongest many-valued columns."""
+    for col in ("merchant_risk_score", "velocity_score"):
+        counts = both[col].value_counts()
+        for df in (train, test):
+            df[f"count_{col}"] = df[col].map(counts).astype("int32")
+
+
+FEATURE_GROUPS = {
+    "spend_ratio": _spend_ratio,
+    "amount_vs_category": _amount_vs_category,
+    "value_counts": _value_counts,
+}
+
+
+def add_features(train: pd.DataFrame, test: pd.DataFrame, groups=()) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Add the requested target-free feature groups (keys of FEATURE_GROUPS) to train and test."""
+    train, test = train.copy(), test.copy()
+    both = pd.concat([train.drop(columns=C.TARGET), test], ignore_index=True)  # features only, no labels
+    for group in groups:
+        FEATURE_GROUPS[group](train, test, both)
+    return train, test
 
 
 class InFoldTargetEncoder:

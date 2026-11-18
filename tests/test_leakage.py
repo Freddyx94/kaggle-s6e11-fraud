@@ -16,14 +16,16 @@ from src import config as C
 from src.cv import get_folds, run_cv
 from src.data import FEATURES, load_data
 from src.features import InFoldTargetEncoder
-from src.models import make_catboost, make_lgbm
+from src.models import make_catboost, make_lgbm, make_xgboost
 
 TE_COLS = ["merchant_category", "card_age_months"]  # one categorical, one numeric-as-category
 FAST_LGB = dict(learning_rate=0.1, num_leaves=15, deterministic=True, force_row_wise=True, num_threads=4)
 FAST_CAT = dict(learning_rate=0.1, depth=4, thread_count=4)
+FAST_XGB = dict(learning_rate=0.1, max_depth=4, nthread=4)
 MODELS = {  # no early stopping, so the validation fold is never passed to the model
     "lightgbm": lambda: make_lgbm(FAST_LGB, num_boost_round=100, early_stopping_rounds=None),
     "catboost": lambda: make_catboost(FAST_CAT, iterations=100, early_stopping_rounds=None),
+    "xgboost": lambda: make_xgboost(FAST_XGB, num_boost_round=100, early_stopping_rounds=None),
 }
 
 

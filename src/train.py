@@ -3,6 +3,9 @@
     python -m src.train --change "LightGBM baseline: raw features, native categoricals"
     python -m src.train --change "+ in-fold TE of card_age_months" --te card_age_months
     python -m src.train --change "CatBoost, same features" --model catboost
+    python -m src.train --change "XGBoost, same features" --model xgboost
+    python -m src.train --change "+ spend ratio" --fe spend_ratio
+    python -m src.train --change "num_leaves 31 -> 63" --param num_leaves=63
 
 Every run keeps runs/<exp_id>/submission.csv; the root submission.csv is replaced only when
 the run beats the best CV AUC so far.
@@ -14,13 +17,28 @@ from . import config as C
 from .cv import run_cv
 from .data import load_data
 from .experiments import next_exp_id, save_run
-from .features import InFoldTargetEncoder, add_features
-from .models import CAT_PARAMS, EARLY_STOPPING_ROUNDS, LGB_PARAMS, NUM_BOOST_ROUND, make_catboost, make_lgbm
+from .features import FEATURE_GROUPS, InFoldTargetEncoder, add_features
+from .models import (CAT_PARAMS, EARLY_STOPPING_ROUNDS, LGB_PARAMS, NUM_BOOST_ROUND, XGB_PARAMS,
+                     make_catboost, make_lgbm, make_xgboost)
 
 MODELS = {  # --model name -> (factory, model params recorded in params.json)
     "lightgbm": (make_lgbm, dict(lgb_params=LGB_PARAMS)),
     "catboost": (make_catboost, dict(cat_params=CAT_PARAMS)),
+    "xgboost": (make_xgboost, dict(xgb_params=XGB_PARAMS)),
 }
+
+
+def parse_param(text: str) -> tuple[str, object]:
+    """'num_leaves=63' -> ('num_leaves', 63). Numbers become int/float, anything else stays text."""
+    key, sep, raw = text.partition("=")
+    if not sep or not key.strip():
+        raise argparse.ArgumentTypeError(f"expected KEY=VALUE, got {text!r}")
+    for cast in (int, float):
+        try:
+            return key.strip(), cast(raw)
+        except ValueError:
+            pass
+    return key.strip(), raw
 
 
 def main() -> None:
@@ -28,21 +46,32 @@ def main() -> None:
     ap.add_argument("--change", required=True, help="what this run changes (goes into experiments.csv)")
     ap.add_argument("--te", nargs="*", default=[], metavar="COL", help="columns to target-encode inside each fold")
     ap.add_argument("--model", choices=list(MODELS), default="lightgbm")
+    ap.add_argument("--fe", nargs="*", default=[], choices=list(FEATURE_GROUPS), metavar="GROUP",
+                    help=f"target-free feature groups to add: {', '.join(FEATURE_GROUPS)}")
+    ap.add_argument("--param", action="append", default=[], type=parse_param, metavar="KEY=VALUE",
+                    help="override one model setting for this run, e.g. --param num_leaves=63 (repeatable)")
     args = ap.parse_args()
 
     t0 = time.time()
     train, test = load_data()
-    train, test = add_features(train), add_features(test)
+    train, test = add_features(train, test, args.fe)
     features = [c for c in train.columns if c not in (C.ID, C.TARGET)]
     fold_transform = InFoldTargetEncoder(args.te) if args.te else None
 
     exp_id = next_exp_id()
     make_model, model_params = MODELS[args.model]
-    print(f"{exp_id} [{args.model}]: {args.change}\n{len(features)} input features, in-fold TE on: {args.te or 'none'}")
-    result = run_cv(train, test, features, make_model(), fold_transform)
+    overrides = dict(args.param)
+    for key in overrides:
+        if not any(key in p for p in model_params.values()):
+            print(f"note: '{key}' is not one of the default {args.model} settings - check the spelling")
+    model_params = {name: {**p, **overrides} for name, p in model_params.items()}
+    print(f"{exp_id} [{args.model}]: {args.change}\n{len(features)} input features "
+          f"(engineered groups: {args.fe or 'none'}), in-fold TE on: {args.te or 'none'}, "
+          f"setting overrides: {overrides or 'none'}")
+    result = run_cv(train, test, features, make_model(overrides), fold_transform)
 
-    params = dict(model=args.model, **model_params, num_boost_round=NUM_BOOST_ROUND,
-                  early_stopping_rounds=EARLY_STOPPING_ROUNDS, features=features, te_cols=args.te,
+    params = dict(model=args.model, **model_params, param_overrides=overrides, num_boost_round=NUM_BOOST_ROUND,
+                  early_stopping_rounds=EARLY_STOPPING_ROUNDS, fe_groups=args.fe, features=features, te_cols=args.te,
                   n_folds=C.N_FOLDS, fold_seed=C.SEED)
     log, is_best = save_run(exp_id, args.change, train, test, result, params)
 

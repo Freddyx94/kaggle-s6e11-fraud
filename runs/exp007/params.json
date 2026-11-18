@@ -1,0 +1,62 @@
+{
+  "model": "xgboost",
+  "xgb_params": {
+    "objective": "binary:logistic",
+    "eval_metric": "auc",
+    "tree_method": "hist",
+    "learning_rate": 0.03,
+    "max_depth": 6,
+    "min_child_weight": 5,
+    "subsample": 0.8,
+    "colsample_bytree": 0.7,
+    "reg_lambda": 1.0,
+    "seed": 42
+  },
+  "num_boost_round": 10000,
+  "early_stopping_rounds": 200,
+  "features": [
+    "amount_usd",
+    "hours_since_last_txn",
+    "txn_count_last_24h",
+    "distance_from_home_km",
+    "card_age_months",
+    "customer_age",
+    "account_balance_usd",
+    "cvv_retry_count",
+    "velocity_score",
+    "time_of_day_hour",
+    "day_of_week",
+    "merchant_risk_score",
+    "prior_disputes",
+    "merchant_category",
+    "card_type",
+    "auth_method",
+    "channel",
+    "device_type",
+    "is_foreign_transaction",
+    "is_new_merchant",
+    "used_vpn",
+    "ip_country_mismatch",
+    "billing_shipping_mismatch",
+    "is_ai_generated_scam_attempt"
+  ],
+  "te_cols": [],
+  "n_folds": 5,
+  "fold_seed": 42,
+  "change": "XGBoost: lr 0.03, depth 6, mcw 5, subsample 0.8, colsample 0.7, native categoricals, 24 raw features",
+  "oof_auc": 0.9465272171573296,
+  "fold_aucs": [
+    0.9444024409905094,
+    0.9489359614564297,
+    0.9511313065427068,
+    0.9465771692885708,
+    0.9418753259355976
+  ],
+  "best_iterations": [
+    678,
+    758,
+    619,
+    667,
+    713
+  ]
+}

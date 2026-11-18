@@ -10,6 +10,8 @@ The root submission.csv is replaced only when a run beats the best CV AUC so far
 
 experiments.csv gets one row per run. public_lb stays empty until you submit, then:
     python -m src.experiments --lb exp001 0.91234
+Compare runs fold by fold against a reference run:
+    python -m src.experiments --compare exp002 exp009 exp010
 """
 import argparse
 import json
@@ -89,6 +91,19 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
     return log, is_best
 
 
+def compare(ref: str, others: list[str]) -> None:
+    """Per-fold AUC change of each run vs a reference run. All runs share the same folds, so
+    the differences are paired: a gain on every fold is likely real, a mixed one likely noise."""
+    aucs = {e: np.array(json.loads((C.RUNS_DIR / e / "params.json").read_text())["fold_aucs"])
+            for e in [ref, *others]}
+    table = pd.DataFrame({e: aucs[e] - aucs[ref] for e in others}).rename_axis("fold")
+    print(f"AUC change vs {ref}, fold by fold (positive = better):")
+    print(table.round(5).to_string())
+    for e in others:
+        d = table[e]
+        print(f"{e}: mean {d.mean():+.5f}, better on {(d > 0).sum()}/{len(d)} folds")
+
+
 def set_public_lb(exp_id: str, score: float) -> None:
     log = read_log()
     assert (log["exp_id"] == exp_id).any(), f"{exp_id} not in {C.EXPERIMENTS_CSV.name}"
@@ -98,7 +113,12 @@ def set_public_lb(exp_id: str, score: float) -> None:
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Record a public LB score in experiments.csv")
-    ap.add_argument("--lb", nargs=2, metavar=("EXP_ID", "SCORE"), required=True)
+    ap = argparse.ArgumentParser(description="Record a public LB score, or compare runs fold by fold")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--lb", nargs=2, metavar=("EXP_ID", "SCORE"), help="record a public LB score")
+    mode.add_argument("--compare", nargs="+", metavar="EXP_ID", help="reference run first, then runs to compare")
     a = ap.parse_args()
-    set_public_lb(a.lb[0], float(a.lb[1]))
+    if a.lb:
+        set_public_lb(a.lb[0], float(a.lb[1]))
+    else:
+        compare(a.compare[0], a.compare[1:])

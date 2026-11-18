@@ -5,3 +5,14 @@ exp003,2026-11-17 09:23,"+ in-fold TE of merchant_risk_score, velocity_score (el
 exp004,2026-11-18 08:58,"CatBoost: lr 0.05, depth 6, l2 3, native categoricals, 24 raw features",0.946094,0.002879,,24,runs/exp004
 exp005,2026-11-18 08:58,"blend: LightGBM exp002 + CatBoost exp004 (rank average, OOF-chosen weights)",0.94699,0.003073,,,runs/exp005
 exp006,2026-11-18 08:59,"blend: exp002 + exp003 (LGBM with TE) + exp004 (CatBoost), rank average",0.947114,0.003082,0.94737,,runs/exp006
+exp007,2026-11-18 09:16,"XGBoost: lr 0.03, depth 6, mcw 5, subsample 0.8, colsample 0.7, native categoricals, 24 raw features",0.946527,0.00326,,24,runs/exp007
+exp008,2026-11-18 09:17,"blend: exp002 + exp003 + exp004 + exp007 (XGBoost), rank average",0.947159,0.00311,,,runs/exp008
+exp009,2026-11-18 09:23,+ spend_ratio = amount_usd / account_balance_usd (else = exp002),0.946562,0.003178,,25,runs/exp009
+exp010,2026-11-18 09:25,+ amount_vs_category = amount_usd / median amount of its merchant_category (else = exp002),0.946705,0.003134,,25,runs/exp010
+exp011,2026-11-18 09:27,"+ count of each merchant_risk_score and velocity_score value, train+test (else = exp002)",0.946556,0.003244,,26,runs/exp011
+exp012,2026-11-18 10:52,num_leaves 31 -> 63 (else = exp002),0.946233,0.003178,,24,runs/exp012
+exp013,2026-11-18 10:54,num_leaves 31 -> 15 (else = exp002),0.947018,0.003239,,24,runs/exp013
+exp014,2026-11-18 10:55,min_child_samples 100 -> 300 (else = exp002),0.946725,0.003238,,24,runs/exp014
+exp015,2026-11-18 10:57,feature_fraction 0.8 -> 0.5 (else = exp002),0.947023,0.003106,,24,runs/exp015
+exp016,2026-11-18 11:00,"num_leaves 15 + feature_fraction 0.5 (exp013 + exp015 combined, else = exp002)",0.947436,0.003156,,24,runs/exp016
+exp017,2026-11-18 11:02,"blend: exp016 (tuned LGBM) + exp003 (LGBM+TE) + exp004 (CatBoost) + exp007 (XGBoost), rank average",0.947511,0.003126,,,runs/exp017

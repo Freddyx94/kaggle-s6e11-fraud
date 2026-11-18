@@ -10,9 +10,9 @@ LGB_PARAMS = dict(
     objective="binary",
     metric="auc",
     learning_rate=0.02,
-    num_leaves=31,
+    num_leaves=15,           # exp016: 31 -> 15 and feature_fraction 0.8 -> 0.5, better on 5/5 folds
     min_child_samples=100,
-    feature_fraction=0.8,
+    feature_fraction=0.5,
     bagging_fraction=0.8,
     bagging_freq=1,
     lambda_l2=1.0,
@@ -88,5 +88,52 @@ def make_catboost(params: dict | None = None, iterations: int = NUM_BOOST_ROUND,
         info = dict(best_iteration=model.tree_count_, n_features=X_tr.shape[1],
                     importance=pd.Series(model.get_feature_importance(), index=X_tr.columns))
         return model.predict_proba(pool(X_va))[:, 1], model.predict_proba(pool(X_te))[:, 1], info
+
+    return fit_predict
+
+
+XGB_PARAMS = dict(
+    objective="binary:logistic",
+    eval_metric="auc",
+    tree_method="hist",
+    learning_rate=0.03,
+    max_depth=6,
+    min_child_weight=5,
+    subsample=0.8,
+    colsample_bytree=0.7,
+    reg_lambda=1.0,
+    seed=C.SEED,
+)
+
+
+def make_xgboost(params: dict | None = None, num_boost_round: int = NUM_BOOST_ROUND,
+                 early_stopping_rounds: int | None = EARLY_STOPPING_ROUNDS):
+    """XGBoost: depth-wise trees (LightGBM grows leaf-wise), native categorical splits.
+
+    Categorical splits are learned from the training fold like any other split - no target
+    encoding involved. The validation fold is used for early stopping only.
+    """
+    import xgboost as xgb  # imported here so other models don't need it
+
+    params = {**XGB_PARAMS, **(params or {})}
+
+    def fit_predict(X_tr, y_tr, X_va, y_va, X_te):
+        def dmat(X, y=None):
+            return xgb.DMatrix(X, label=y, enable_categorical=True)
+
+        kwargs = {}
+        if early_stopping_rounds:
+            kwargs = dict(evals=[(dmat(X_va, y_va), "valid")], early_stopping_rounds=early_stopping_rounds,
+                          verbose_eval=False)
+        model = xgb.train(params, dmat(X_tr, y_tr), num_boost_round=num_boost_round, **kwargs)
+        n_trees = model.best_iteration + 1 if early_stopping_rounds else num_boost_round
+        gain = pd.Series(model.get_score(importance_type="total_gain"), dtype="float64")
+        info = dict(best_iteration=n_trees, n_features=X_tr.shape[1],
+                    importance=gain.reindex(X_tr.columns, fill_value=0.0))
+
+        def predict(X):
+            return model.predict(dmat(X), iteration_range=(0, n_trees))
+
+        return predict(X_va), predict(X_te), info
 
     return fit_predict

@@ -13,9 +13,12 @@ Put `train.csv`, `test.csv`, `sample_submission.csv` in `data/`.
 .venv/bin/python -m pytest -q                                 # leakage + fold tests
 .venv/bin/python -m src.train --change "what changed"         # 5-fold CV run
 .venv/bin/python -m src.train --change "+ TE of X" --te X     # with in-fold target encoding
-.venv/bin/python -m src.train --change "..." --model catboost # CatBoost instead of LightGBM
+.venv/bin/python -m src.train --change "..." --model catboost # or --model xgboost (default lightgbm)
 .venv/bin/python -m src.blend exp002 exp004 --change "..."    # rank-average blend of saved runs
+.venv/bin/python -m src.train --change "..." --fe spend_ratio # add target-free feature groups
+.venv/bin/python -m src.train --change "..." --param num_leaves=63  # override one model setting
 .venv/bin/python -m src.experiments --lb exp001 0.95          # record public LB after submitting
+.venv/bin/python -m src.experiments --compare exp002 exp009   # fold-by-fold change vs exp002
 ```
 
 Each run writes `runs/expNNN/` (`oof.csv`, `submission.csv`, `params.json`,
@@ -29,7 +32,7 @@ is replaced only when a run beats the best CV AUC so far, so it always holds the
 | `src/data.py` | load CSVs; bools → 0/1, categoricals share one dtype across train/test |
 | `src/features.py` | `add_features` (target-free) and `InFoldTargetEncoder` (fold-only) |
 | `src/cv.py` | fixed StratifiedKFold split (`data/folds.csv`) and the CV loop |
-| `src/models.py` | LightGBM and CatBoost params and fit/predict wrappers |
+| `src/models.py` | LightGBM, CatBoost and XGBoost params and fit/predict wrappers |
 | `src/blend.py` | rank-average blend of saved runs, weights chosen on OOF AUC |
 | `src/experiments.py` | run artifacts, `experiments.csv`, LB recording |
 | `src/train.py` | entry point for one experiment |

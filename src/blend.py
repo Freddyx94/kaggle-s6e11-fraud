@@ -35,6 +35,19 @@ def weight_grid(n: int, step: float):
             yield np.array([*head, max(0.0, 1 - sum(head))])
 
 
+def make_auc(y):
+    """ROC AUC for fixed labels via the rank (Mann-Whitney) formula. Same value as sklearn's
+    roc_auc_score (tied scores get average ranks), but faster - it matters because the weight
+    search scores thousands of candidate blends."""
+    pos = np.asarray(y) == 1
+    n_pos, n_neg = int(pos.sum()), int((~pos).sum())
+
+    def auc(score) -> float:
+        return float((rankdata(score)[pos].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+    return auc
+
+
 def fold_aucs(y, pred, fold) -> list[float]:
     return [roc_auc_score(y[fold == k], pred[fold == k]) for k in range(C.N_FOLDS)]
 
@@ -57,12 +70,16 @@ def main() -> None:
     R_oof = np.column_stack([to_rank(o["oof"]) for o in oofs])
     R_test = np.column_stack([to_rank(s[C.TARGET]) for s in subs])
 
+    auc = make_auc(y)
+    grid = list(weight_grid(len(args.runs), args.step))
+    print(f"searching {len(grid)} weight combinations ...", flush=True)
     best_w, best_auc = None, -1.0
-    for w in weight_grid(len(args.runs), args.step):
-        auc = roc_auc_score(y, R_oof @ w)
-        if auc > best_auc:
-            best_w, best_auc = w, auc
+    for w in grid:
+        score = auc(R_oof @ w)
+        if score > best_auc:
+            best_w, best_auc = w, score
     oof, test_pred = np.clip(R_oof @ best_w, 0, 1), np.clip(R_test @ best_w, 0, 1)  # guard float round-off
+    best_auc = roc_auc_score(y, oof)  # report the same sklearn number as every other run
 
     table = pd.DataFrame({e: fold_aucs(y, R_oof[:, i], fold) for i, e in enumerate(args.runs)})
     table["blend"] = fold_aucs(y, oof, fold)
