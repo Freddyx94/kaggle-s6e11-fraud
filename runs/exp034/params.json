@@ -1,0 +1,44 @@
+{
+  "model": "stack",
+  "method": "logistic regression on member log-odds, nested CV",
+  "runs": [
+    "exp032",
+    "exp033",
+    "exp028",
+    "exp031",
+    "exp029",
+    "exp030",
+    "exp027",
+    "exp026",
+    "exp020",
+    "exp021",
+    "exp024"
+  ],
+  "C": 1.0,
+  "weights": [
+    0.3401593377866525,
+    0.34879156234701103,
+    0.2816589262685645,
+    0.14275222678695323,
+    0.006913438017324292,
+    -0.15557869731645502,
+    -0.2906310673394785,
+    0.18800515955432562,
+    0.07025737105140532,
+    0.010782912423850806,
+    0.07182644418136344
+  ],
+  "intercept": 0.058565177186476206,
+  "change": "stack (nested-CV logistic on log-odds): GLM boosts exp032 exp033 exp028, GLMs exp031 exp029 exp030 exp027, LightGBM+keys exp026, raw LightGBM exp020, XGBoost exp021, CatBoost exp024",
+  "oof_auc": 0.9506617133366407,
+  "fold_aucs": [
+    0.9498340121417881,
+    0.9516395746725563,
+    0.955536589594349,
+    0.9513253640252958,
+    0.9454324167275602
+  ],
+  "best_iterations": [
+    null
+  ]
+}

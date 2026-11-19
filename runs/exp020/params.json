@@ -1,0 +1,68 @@
+{
+  "model": "lightgbm",
+  "lgb_params": {
+    "objective": "binary",
+    "metric": "auc",
+    "learning_rate": 0.02,
+    "num_leaves": 7,
+    "min_child_samples": 100,
+    "feature_fraction": 0.3,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "seed": 42,
+    "verbose": -1
+  },
+  "param_overrides": {
+    "num_leaves": 7,
+    "feature_fraction": 0.3
+  },
+  "num_boost_round": 10000,
+  "early_stopping_rounds": 200,
+  "fe_groups": [],
+  "features": [
+    "amount_usd",
+    "hours_since_last_txn",
+    "txn_count_last_24h",
+    "distance_from_home_km",
+    "card_age_months",
+    "customer_age",
+    "account_balance_usd",
+    "cvv_retry_count",
+    "velocity_score",
+    "time_of_day_hour",
+    "day_of_week",
+    "merchant_risk_score",
+    "prior_disputes",
+    "merchant_category",
+    "card_type",
+    "auth_method",
+    "channel",
+    "device_type",
+    "is_foreign_transaction",
+    "is_new_merchant",
+    "used_vpn",
+    "ip_country_mismatch",
+    "billing_shipping_mismatch",
+    "is_ai_generated_scam_attempt"
+  ],
+  "te_cols": [],
+  "n_folds": 5,
+  "fold_seed": 42,
+  "change": "num_leaves 7 + feature_fraction 0.3 (exp018 + exp019 combined, else = exp016)",
+  "oof_auc": 0.9477745699702497,
+  "fold_aucs": [
+    0.9462041055147279,
+    0.949369411756927,
+    0.9522459846915619,
+    0.9480626398643488,
+    0.943258178726909
+  ],
+  "best_iterations": [
+    3689,
+    3730,
+    3263,
+    2449,
+    3813
+  ]
+}

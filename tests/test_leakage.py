@@ -11,12 +11,14 @@ computed on all train rows before splitting (the classic leak) must be caught by
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.model_selection import StratifiedKFold
+from sklearn.preprocessing import TargetEncoder
 
 from src import config as C
 from src.cv import get_folds, run_cv
 from src.data import FEATURES, load_data
-from src.features import InFoldTargetEncoder
-from src.models import make_catboost, make_lgbm, make_xgboost
+from src.features import KEY_KINDS, InFoldKeyEncoder, InFoldTargetEncoder, add_digit_keys
+from src.models import make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgboost
 
 TE_COLS = ["merchant_category", "card_age_months"]  # one categorical, one numeric-as-category
 FAST_LGB = dict(learning_rate=0.1, num_leaves=15, deterministic=True, force_row_wise=True, num_threads=4)
@@ -26,6 +28,10 @@ MODELS = {  # no early stopping, so the validation fold is never passed to the m
     "lightgbm": lambda: make_lgbm(FAST_LGB, num_boost_round=100, early_stopping_rounds=None),
     "catboost": lambda: make_catboost(FAST_CAT, iterations=100, early_stopping_rounds=None),
     "xgboost": lambda: make_xgboost(FAST_XGB, num_boost_round=100, early_stopping_rounds=None),
+    "glm": lambda: make_glm(dict(spline_knots=8)),
+    "glm_boost": lambda: make_glm_boost(FAST_LGB, num_boost_round=100, early_stopping_rounds=None),
+    "glm_boost_cross_fit": lambda: make_glm_boost(FAST_LGB, dict(train_cv=3), num_boost_round=100,
+                                                  early_stopping_rounds=None),
 }
 
 
@@ -72,6 +78,45 @@ def test_fold_predictions_ignore_validation_labels(small, model):
     randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, FEATURES, te, model)
     assert np.isfinite(real).all() and real.std() > 0, "fold 0 produced no usable predictions"
     np.testing.assert_array_equal(real, randomized)
+
+
+def test_key_encoding_ignores_validation_labels(small):
+    train, test, fold = small
+    train, test, key_cols = add_digit_keys(train, test)
+    enc = InFoldKeyEncoder(key_cols)
+    real = fold0_valid_preds(train, test, fold, FEATURES + key_cols, enc)
+    randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, FEATURES + key_cols, enc)
+    assert np.isfinite(real).all() and real.std() > 0, "fold 0 produced no usable predictions"
+    np.testing.assert_array_equal(real, randomized)
+
+
+@pytest.mark.parametrize("ms", [(20.0,), (5.0, 100.0)])
+def test_key_encoder_matches_sklearn(small, ms):
+    train, test, fold = small
+    train, test, key_cols = add_digit_keys(train, test)
+    cols = key_cols[::7]  # a spread of columns and key kinds
+    tr, va = fold != 0, fold == 0
+    X_tr, X_va, X_te = train.loc[tr, cols], train.loc[va, cols], test[cols]
+    y_tr = train.loc[tr, C.TARGET].to_numpy()
+    enc = InFoldKeyEncoder(cols, m=ms)
+    ours = enc(X_tr, y_tr, X_va, X_te)
+    for got in ours:
+        assert list(got.columns) == enc.names(), "raw keys must be replaced by one te_ column per key and m"
+    for j, m in enumerate(ms):
+        sk = TargetEncoder(target_type="binary", smooth=m, cv=StratifiedKFold(5, shuffle=True, random_state=C.SEED))
+        expected = (sk.fit_transform(X_tr, y_tr), sk.transform(X_va), sk.transform(X_te))
+        for got, exp in zip(ours, expected):
+            np.testing.assert_allclose(got.to_numpy(dtype=np.float64)[:, j::len(ms)], exp, rtol=1e-6)
+
+
+def test_digit_key_kinds():
+    v = np.array([126935, 57, 550])  # 1269.35, 0.57, 5.50 in cents
+    got = {kind: f(v).tolist() for kind, f in KEY_KINDS.items()}
+    assert got == {"exact": [126935, 57, 550], "int": [1269, 0, 5], "tens": [126, 0, 0], "dec1": [12693, 5, 55],
+                   "cents": [35, 57, 50], "d1": [3, 5, 5], "d2": [5, 7, 0], "ilast": [9, 0, 5],
+                   "i1": [1, 0, 5], "i2": [12, 0, 5], "i3": [126, 0, 5], "i4": [1269, 0, 5],
+                   "lead1": [1, 5, 5], "lead2": [12, 57, 55], "lead3": [126, 57, 550],
+                   "itail2": [69, 0, 5], "itail3": [269, 0, 5], "len": [8, 2, 3]}
 
 
 def test_check_catches_global_target_encoding(small):

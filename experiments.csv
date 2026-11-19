@@ -15,4 +15,28 @@ exp013,2026-11-18 10:54,num_leaves 31 -> 15 (else = exp002),0.947018,0.003239,,2
 exp014,2026-11-18 10:55,min_child_samples 100 -> 300 (else = exp002),0.946725,0.003238,,24,runs/exp014
 exp015,2026-11-18 10:57,feature_fraction 0.8 -> 0.5 (else = exp002),0.947023,0.003106,,24,runs/exp015
 exp016,2026-11-18 11:00,"num_leaves 15 + feature_fraction 0.5 (exp013 + exp015 combined, else = exp002)",0.947436,0.003156,,24,runs/exp016
-exp017,2026-11-18 11:02,"blend: exp016 (tuned LGBM) + exp003 (LGBM+TE) + exp004 (CatBoost) + exp007 (XGBoost), rank average",0.947511,0.003126,,,runs/exp017
+exp017,2026-11-18 11:02,"blend: exp016 (tuned LGBM) + exp003 (LGBM+TE) + exp004 (CatBoost) + exp007 (XGBoost), rank average",0.947511,0.003126,0.94817,,runs/exp017
+exp018,2026-11-18 13:33,num_leaves 15 -> 7 (else = exp016),0.947583,0.003151,,24,runs/exp018
+exp019,2026-11-18 13:35,feature_fraction 0.5 -> 0.3 (else = exp016),0.947629,0.003027,,24,runs/exp019
+exp020,2026-11-18 13:39,"num_leaves 7 + feature_fraction 0.3 (exp018 + exp019 combined, else = exp016)",0.947775,0.003016,,24,runs/exp020
+exp021,2026-11-18 13:59,XGBoost max_depth 6 -> 4 (else = exp007),0.947248,0.003354,,24,runs/exp021
+exp022,2026-11-18 14:00,XGBoost colsample_bytree 0.7 -> 0.5 (else = exp007),0.946735,0.003218,,24,runs/exp022
+exp023,2026-11-18 14:01,"blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost), rank average",0.947833,0.003099,,,runs/exp023
+exp024,2026-11-18 14:21,CatBoost depth 6 -> 4 (else = exp004),0.946731,0.002926,,24,runs/exp024
+exp025,2026-11-18 14:21,"blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost) + exp024 (tuned CatBoost), rank average",0.947849,0.003072,,,runs/exp025
+exp026,2026-11-19 07:45,"+ in-fold TE (m=20) of 95 digit keys: exact value, integer part, tens, 0.1 step, cents, decimal digits, last integer digit, leading digits (else = exp020)",0.949736,0.003523,,119,runs/exp026
+exp027,2026-11-19 07:48,GLM: L2 logistic (C=0.01) on 95 in-fold digit-key TEs (log-odds) + raw columns + one-hot categoricals,0.950058,0.00329,,119,runs/exp027
+exp028,2026-11-19 07:49,"GLM boost: exp026 LightGBM (7 leaves, ff 0.3) starting from the in-fold GLM's log-odds (GLM as exp027)",0.950433,0.003275,,119,runs/exp028
+exp029,2026-11-19 07:53,"GLM, keys encoded at m = 5, 20 and 100 (else = exp027)",0.950319,0.003213,,309,runs/exp029
+exp030,2026-11-19 07:54,GLM + cubic splines (8 knots) of each raw numeric column on its quantile scale (else = exp027),0.950149,0.003244,,119,runs/exp030
+exp031,2026-11-19 07:55,"GLM, keys at m = 5/20/100 + splines (8 knots) (else = exp027)",0.950393,0.003195,,309,runs/exp031
+exp032,2026-11-19 07:58,"GLM boost, keys at m = 5/20/100 for GLM and trees (else = exp028)",0.950538,0.003234,,309,runs/exp032
+exp033,2026-11-19 08:00,"GLM boost, keys at m = 5/20/100, GLM with splines (8 knots) = exp031's GLM (else = exp028)",0.950513,0.003168,,309,runs/exp033
+exp034,2026-11-19 08:00,"stack (nested-CV logistic on log-odds): GLM boosts exp032 exp033 exp028, GLMs exp031 exp029 exp030 exp027, LightGBM+keys exp026, raw LightGBM exp020, XGBoost exp021, CatBoost exp024",0.950662,0.00326,,,runs/exp034
+exp035,2026-11-19 08:04,"GLM boost, training rows start from 5-fold cross-fitted GLM log-odds instead of in-sample (else = exp032)",0.950535,0.003226,,309,runs/exp035
+exp036,2026-11-19 08:07,"GLM boost with spline GLM, training rows start from 5-fold cross-fitted GLM log-odds (else = exp033)",0.950548,0.003201,,309,runs/exp036
+exp037,2026-11-19 08:11,"XGBoost (tuned, depth 4) + in-fold TE (m=20) of 95 digit keys (else = exp021)",0.949502,0.003507,,119,runs/exp037
+exp038,2026-11-19 08:15,LightGBM + digit keys at m = 5/20/100 (else = exp026),0.949707,0.003494,,309,runs/exp038
+exp039,2026-11-19 08:17,"GLM, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp029)",0.950386,0.00319,,345,runs/exp039
+exp040,2026-11-19 08:19,"GLM boost, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp032)",0.950586,0.003225,,345,runs/exp040
+exp041,2026-11-19 08:20,"stack (nested-CV logistic): GLM boosts exp040 exp032 exp033 exp035 exp036 exp028, GLMs exp039 exp031 exp029 exp030 exp027, LightGBM+keys exp026 exp038, XGBoost+keys exp037, raw exp020 exp021 exp024",0.95071,0.003248,0.95106,,runs/exp041

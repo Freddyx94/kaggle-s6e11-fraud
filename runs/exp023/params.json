@@ -1,0 +1,25 @@
+{
+  "model": "blend",
+  "method": "rank average",
+  "runs": [
+    "exp020",
+    "exp021"
+  ],
+  "weights": [
+    0.75,
+    0.25
+  ],
+  "step": 0.05,
+  "change": "blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost), rank average",
+  "oof_auc": 0.9478325715757163,
+  "fold_aucs": [
+    0.9461746075109451,
+    0.949579249062032,
+    0.9524004489107047,
+    0.9480178172140181,
+    0.9432139215836565
+  ],
+  "best_iterations": [
+    null
+  ]
+}
