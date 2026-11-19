@@ -44,3 +44,9 @@ exp042,2026-11-19 08:33,"GLM, + 12 GPT-2 token keys of amount/balance integer pa
 exp043,2026-11-19 08:35,"GLM, + 23 original-data features: value-in-original flags, copied-pair flags, counts (else = exp042)",0.950327,0.003219,,404,runs/exp043
 exp044,2026-11-19 08:38,"GLM boost, + GPT-2 token keys (119 keys) + 23 original-data features (else = exp040)",0.950531,0.003249,,404,runs/exp044
 exp045,2026-11-19 08:38,"stack (nested-CV logistic) of 20 runs: exp041's 17 + GLMs exp042 (token keys), exp043 (+ original-data features), GLM boost exp044 (both)",0.950748,0.003219,0.95114,,runs/exp045
+exp046,2026-11-19 09:03,"GLM boost with the write-up's trees: 4 leaves, feature_fraction 0.5, learning rate 0.03 (else = exp044)",0.9505,0.00324,,404,runs/exp046
+exp047,2026-11-19 09:08,"GLM boost with XGBoost trees (depth 2, as in the write-up); GLM and features as exp044",0.95059,0.003229,,404,runs/exp047
+exp048,2026-11-19 09:08,stack (nested-CV logistic) of 22 runs: exp045's 20 + GLM boosts exp046 (4 leaves) and exp047 (XGBoost depth 2),0.950783,0.003225,0.95118,,runs/exp048
+exp049,2026-11-19 09:22,"GLM, keys at five smoothing levels m = 1/5/20/100/500 (else = exp043)",0.950303,0.003254,,642,runs/exp049
+exp050,2026-11-19 09:23,"GLM, stronger L2: C 0.01 -> 0.003 (else = exp043)",0.950293,0.003222,,404,runs/exp050
+exp051,2026-11-19 09:25,"GLM, weaker L2: C 0.01 -> 0.03 (else = exp043)",0.950285,0.003207,,404,runs/exp051

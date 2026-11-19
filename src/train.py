@@ -22,7 +22,7 @@ from .experiments import next_exp_id, save_run
 from .features import (FEATURE_GROUPS, KEY_KINDS, InFoldKeyEncoder, InFoldTargetEncoder, add_digit_keys,
                        add_features, chain)
 from .models import (CAT_PARAMS, EARLY_STOPPING_ROUNDS, GLM_PARAMS, LGB_PARAMS, NUM_BOOST_ROUND, XGB_PARAMS,
-                     make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgboost)
+                     make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgb_glm_boost, make_xgboost)
 
 MODELS = {  # --model name -> (factory, model params recorded in params.json; --param overrides the first)
     "lightgbm": (make_lgbm, dict(lgb_params=LGB_PARAMS)),
@@ -30,6 +30,7 @@ MODELS = {  # --model name -> (factory, model params recorded in params.json; --
     "xgboost": (make_xgboost, dict(xgb_params=XGB_PARAMS)),
     "glm": (make_glm, dict(glm_params=GLM_PARAMS)),
     "glm_boost": (make_glm_boost, dict(lgb_params=LGB_PARAMS, glm_params=GLM_PARAMS)),  # glm.KEY=VALUE for the GLM
+    "xgb_glm_boost": (make_xgb_glm_boost, dict(xgb_params=XGB_PARAMS, glm_params=GLM_PARAMS)),
 }
 
 

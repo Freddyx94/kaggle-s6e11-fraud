@@ -15,7 +15,8 @@ The GPT-2 token keys use `tiktoken`, which downloads GPT-2's public vocabulary o
 .venv/bin/python -m pytest -q                                 # leakage + fold tests
 .venv/bin/python -m src.train --change "what changed"         # 5-fold CV run
 .venv/bin/python -m src.train --change "+ TE of X" --te X     # with in-fold target encoding
-.venv/bin/python -m src.train --change "..." --model catboost # or xgboost, glm, glm_boost (default lightgbm)
+.venv/bin/python -m src.train --change "..." --model catboost # or xgboost, glm, glm_boost, xgb_glm_boost (default lightgbm)
+.venv/bin/python -m src.train --change "..." --model glm_boost --param glm.spline_knots=8  # glm.KEY: GLM part
 .venv/bin/python -m src.blend exp002 exp004 --change "..."    # rank-average blend of saved runs
 .venv/bin/python -m src.stack exp026 exp028 --change "..."    # logistic stack on log-odds, nested CV
 .venv/bin/python -m src.train --change "..." --fe spend_ratio # add target-free feature groups
@@ -37,7 +38,7 @@ is replaced only when a run beats the best CV AUC so far, so it always holds the
 | `src/data.py` | load CSVs; bools → 0/1, categoricals share one dtype across train/test |
 | `src/features.py` | `add_features`, `add_digit_keys` (target-free); `InFoldTargetEncoder`, `InFoldKeyEncoder` (fold-only) |
 | `src/cv.py` | fixed StratifiedKFold split (`data/folds.csv`) and the CV loop |
-| `src/models.py` | LightGBM, CatBoost, XGBoost, GLM (L2 logistic) and GLM boost (LightGBM started from the GLM's log-odds) |
+| `src/models.py` | LightGBM, CatBoost, XGBoost, GLM (L2 logistic) and GLM boost (LightGBM or XGBoost started from the GLM's log-odds) |
 | `src/blend.py` | rank-average blend of saved runs, weights chosen on OOF AUC |
 | `src/stack.py` | logistic-regression stack of saved model runs on their log-odds, scored by nested CV |
 | `src/experiments.py` | run artifacts, `experiments.csv`, LB recording |

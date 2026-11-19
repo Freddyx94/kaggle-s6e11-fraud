@@ -196,33 +196,41 @@ XGB_PARAMS = dict(
 
 
 def make_xgboost(params: dict | None = None, num_boost_round: int = NUM_BOOST_ROUND,
-                 early_stopping_rounds: int | None = EARLY_STOPPING_ROUNDS):
+                 early_stopping_rounds: int | None = EARLY_STOPPING_ROUNDS, init_model=None):
     """XGBoost: depth-wise trees (LightGBM grows leaf-wise), native categorical splits.
 
     Categorical splits are learned from the training fold like any other split - no target
     encoding involved. The validation fold is used for early stopping only.
+    init_model: as in make_lgbm - the trees start from its log-odds (passed as base_margin).
     """
     import xgboost as xgb  # imported here so other models don't need it
 
     params = {**XGB_PARAMS, **(params or {})}
 
     def fit_predict(X_tr, y_tr, X_va, y_va, X_te):
-        def dmat(X, y=None):
-            return xgb.DMatrix(X, label=y, enable_categorical=True)
+        z_tr, z_va, z_te = init_model(X_tr, y_tr, X_va, X_te) if init_model else (None, None, None)
+
+        def dmat(X, y=None, z=None):
+            return xgb.DMatrix(X, label=y, base_margin=z, enable_categorical=True)
 
         kwargs = {}
         if early_stopping_rounds:
-            kwargs = dict(evals=[(dmat(X_va, y_va), "valid")], early_stopping_rounds=early_stopping_rounds,
+            kwargs = dict(evals=[(dmat(X_va, y_va, z_va), "valid")], early_stopping_rounds=early_stopping_rounds,
                           verbose_eval=False)
-        model = xgb.train(params, dmat(X_tr, y_tr), num_boost_round=num_boost_round, **kwargs)
+        model = xgb.train(params, dmat(X_tr, y_tr, z_tr), num_boost_round=num_boost_round, **kwargs)
         n_trees = model.best_iteration + 1 if early_stopping_rounds else num_boost_round
         gain = pd.Series(model.get_score(importance_type="total_gain"), dtype="float64")
         info = dict(best_iteration=n_trees, n_features=X_tr.shape[1],
                     importance=gain.reindex(X_tr.columns, fill_value=0.0))
 
-        def predict(X):
-            return model.predict(dmat(X), iteration_range=(0, n_trees))
+        def predict(X, z):  # with base_margin set, predict() adds it before the sigmoid
+            return model.predict(dmat(X, z=z), iteration_range=(0, n_trees))
 
-        return predict(X_va), predict(X_te), info
+        return predict(X_va, z_va), predict(X_te, z_te), info
 
     return fit_predict
+
+
+def make_xgb_glm_boost(params: dict | None = None, glm_params: dict | None = None, **kwargs):
+    """GLM boost with XGBoost's depth-wise trees (params) instead of LightGBM's."""
+    return make_xgboost(params, init_model=glm_logits(glm_params), **kwargs)

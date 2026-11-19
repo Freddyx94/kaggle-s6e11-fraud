@@ -18,7 +18,7 @@ from src import config as C
 from src.cv import get_folds, run_cv
 from src.data import FEATURES, load_data
 from src.features import KEY_KINDS, InFoldKeyEncoder, InFoldTargetEncoder, add_digit_keys, add_features
-from src.models import make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgboost
+from src.models import make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgb_glm_boost, make_xgboost
 
 TE_COLS = ["merchant_category", "card_age_months"]  # one categorical, one numeric-as-category
 FAST_LGB = dict(learning_rate=0.1, num_leaves=15, deterministic=True, force_row_wise=True, num_threads=4)
@@ -32,6 +32,7 @@ MODELS = {  # no early stopping, so the validation fold is never passed to the m
     "glm_boost": lambda: make_glm_boost(FAST_LGB, num_boost_round=100, early_stopping_rounds=None),
     "glm_boost_cross_fit": lambda: make_glm_boost(FAST_LGB, dict(train_cv=3), num_boost_round=100,
                                                   early_stopping_rounds=None),
+    "xgb_glm_boost": lambda: make_xgb_glm_boost(FAST_XGB, num_boost_round=100, early_stopping_rounds=None),
 }
 
 
