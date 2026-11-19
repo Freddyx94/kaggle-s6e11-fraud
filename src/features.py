@@ -8,6 +8,8 @@
 2. InFoldTargetEncoder,               use labels, so they are only ever called inside the CV loop
    InFoldKeyEncoder                   (run_cv's fold_transform hook) with the training fold's labels.
 """
+import itertools
+
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold
@@ -15,6 +17,14 @@ from sklearn.preprocessing import TargetEncoder
 
 from . import config as C
 from .data import BOOL_COLS, NUM_COLS
+
+DECIMAL_COLS = ["amount_usd", "hours_since_last_txn", "distance_from_home_km", "account_balance_usd",
+                "velocity_score", "merchant_risk_score"]
+
+
+def _cents(df: pd.DataFrame, col: str) -> np.ndarray:
+    """Column values as integer cents, so values compare exactly (every value has <= 2 decimals)."""
+    return np.rint(df[col].to_numpy(np.float64) * 100).astype(np.int64)
 
 
 def _spend_ratio(train, test, both):
@@ -38,10 +48,32 @@ def _value_counts(train, test, both):
             df[f"count_{col}"] = df[col].map(counts).astype("int32")
 
 
+def _orig_artefacts(train, test, both):
+    """Traces of how the rows were generated from the original 20k rows (C.ORIGINAL_CSV), from
+    feature values only - no labels: does each value occur in the original (invented values are
+    more often fraud), and was a pair of values copied together from one original row (copied
+    pairs are less often fraud), plus how many of each a row has."""
+    orig = pd.read_csv(C.ORIGINAL_CSV)
+    new = {}
+    for col in NUM_COLS:
+        has = np.isin(_cents(both, col), _cents(orig, col))
+        if not has.all():
+            new[f"orig_has_{col}"] = has
+    n_absent = sum(~has for has in new.values())
+    pairs = {f"orig_pair_{a}_{b}": np.isin(_cents(both, a) * 10**8 + _cents(both, b),
+                                           _cents(orig, a) * 10**8 + _cents(orig, b))
+             for a, b in itertools.combinations(DECIMAL_COLS, 2)}
+    new |= pairs | {"orig_n_absent": n_absent, "orig_n_pairs": sum(pairs.values())}
+    for name, values in new.items():
+        train[name] = values[:len(train)].astype(np.int8)
+        test[name] = values[len(train):].astype(np.int8)
+
+
 FEATURE_GROUPS = {
     "spend_ratio": _spend_ratio,
     "amount_vs_category": _amount_vs_category,
     "value_counts": _value_counts,
+    "orig": _orig_artefacts,
 }
 
 
@@ -106,6 +138,21 @@ def _prefix(a: np.ndarray, k: int) -> np.ndarray:
     return a // 10 ** np.maximum(_n_digits(a) - k, 0)
 
 
+def _token_key(ints: np.ndarray, position: int | None, space: bool = True) -> np.ndarray:
+    """GPT-2 token id at `position` of each integer written as text (' 1269' -> ' 12', '69'),
+    -1 if it has fewer tokens; position None gives the number of tokens."""
+    import tiktoken  # only the token keys need it
+
+    enc = tiktoken.get_encoding("gpt2")
+    uniq, inverse = np.unique(ints, return_inverse=True)
+    pieces = enc.encode_ordinary_batch([f" {u}" if space else str(u) for u in uniq])
+    if position is None:
+        values = np.array([len(p) for p in pieces])
+    else:
+        values = np.array([p[position] if len(p) > position else -1 for p in pieces])
+    return values[inverse]
+
+
 KEY_KINDS = {
     "exact": lambda v: v,                   # the exact value
     "int": lambda v: v // 100,              # integer part
@@ -125,6 +172,14 @@ KEY_KINDS = {
     "itail2": lambda v: v // 100 % 100,     # last two / three digits of the integer part: GPT-2 splits
     "itail3": lambda v: v // 100 % 1000,    # long integers into pieces like '12' + '69'
     "len": lambda v: _n_digits(v // 100) * 2 + (v % 10 == 0),  # printed length: integer digits, 1 or 2 decimals
+    # GPT-2 tokens of the integer part as a text generator writes it after 'column is':
+    # ' 1269' -> ' 12' + '69', ' 3233' -> ' 3' + '233', ' 99701' -> ' 9' + '97' + '01'
+    "tok1": lambda v: _token_key(v // 100, 0),
+    "tok2": lambda v: _token_key(v // 100, 1),
+    "tok3": lambda v: _token_key(v // 100, 2),
+    "ntok": lambda v: _token_key(v // 100, None),
+    "tok1ns": lambda v: _token_key(v // 100, 0, space=False),  # without the leading space: '99701' -> '997' + '01'
+    "tok2ns": lambda v: _token_key(v // 100, 1, space=False),
 }
 
 

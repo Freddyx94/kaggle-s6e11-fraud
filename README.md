@@ -5,7 +5,9 @@
 brew install libomp                      # macOS only, required by LightGBM
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
-Put `train.csv`, `test.csv`, `sample_submission.csv` in `data/`.
+Put `train.csv`, `test.csv`, `sample_submission.csv` in `data/`, plus the original dataset
+`credit_card_fraud_2026.csv` (Kaggle: uditjain13/credit-card-fraud-detection-2026) for `--fe orig`.
+The GPT-2 token keys use `tiktoken`, which downloads GPT-2's public vocabulary on first use.
 
 ## Workflow
 ```bash
@@ -47,9 +49,14 @@ The data was synthesised from a 20k-row original ("Credit Card Fraud Detection 2
 by a generator that writes numbers digit by digit, so fraud signal sits in exact values and digit
 patterns (cents, leading digits) that trees cannot reach with range splits. `--keys` cuts every
 numeric column into keys (exact value, integer part, tens, 0.1 step, cents, each decimal digit,
-last integer digit, leading digits, last 2/3 integer digits, printed length), target-encodes
-them inside each fold with m-estimate smoothing (`--te-m 5 20 100` gives one encoding per m),
-and drops the raw keys - fed to trees as raw categoricals they hurt badly.
+last integer digit, leading digits, last 2/3 integer digits, printed length, GPT-2 tokens of
+the integer part), target-encodes them inside each fold with m-estimate smoothing
+(`--te-m 5 20 100` gives one encoding per m), and drops the raw keys - fed to trees as raw
+categoricals they hurt badly.
+
+`--fe orig` adds label-free traces of the generation: whether each value occurs in the original
+20k rows (invented values are more often fraud) and whether pairs of values were copied together
+from one original row (copied pairs are less often fraud).
 
 ## Rules
 - Anything fitted on the target goes through `run_cv(..., fold_transform=...)`, which only

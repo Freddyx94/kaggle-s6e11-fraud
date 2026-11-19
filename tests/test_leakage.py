@@ -17,7 +17,7 @@ from sklearn.preprocessing import TargetEncoder
 from src import config as C
 from src.cv import get_folds, run_cv
 from src.data import FEATURES, load_data
-from src.features import KEY_KINDS, InFoldKeyEncoder, InFoldTargetEncoder, add_digit_keys
+from src.features import KEY_KINDS, InFoldKeyEncoder, InFoldTargetEncoder, add_digit_keys, add_features
 from src.models import make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgboost
 
 TE_COLS = ["merchant_category", "card_age_months"]  # one categorical, one numeric-as-category
@@ -111,12 +111,38 @@ def test_key_encoder_matches_sklearn(small, ms):
 
 def test_digit_key_kinds():
     v = np.array([126935, 57, 550])  # 1269.35, 0.57, 5.50 in cents
-    got = {kind: f(v).tolist() for kind, f in KEY_KINDS.items()}
+    got = {kind: f(v).tolist() for kind, f in KEY_KINDS.items() if "tok" not in kind}
     assert got == {"exact": [126935, 57, 550], "int": [1269, 0, 5], "tens": [126, 0, 0], "dec1": [12693, 5, 55],
                    "cents": [35, 57, 50], "d1": [3, 5, 5], "d2": [5, 7, 0], "ilast": [9, 0, 5],
                    "i1": [1, 0, 5], "i2": [12, 0, 5], "i3": [126, 0, 5], "i4": [1269, 0, 5],
                    "lead1": [1, 5, 5], "lead2": [12, 57, 55], "lead3": [126, 57, 550],
                    "itail2": [69, 0, 5], "itail3": [269, 0, 5], "len": [8, 2, 3]}
+
+
+def test_gpt2_token_keys():
+    import tiktoken
+
+    enc = tiktoken.get_encoding("gpt2")
+    v = np.array([126935, 9970139, 6116])  # 1269.35, 99701.39, 61.16 in cents
+
+    def text(kind):
+        return [enc.decode([i]) if i >= 0 else None for i in KEY_KINDS[kind](v)]
+
+    assert text("tok1") == [" 12", " 9", " 61"]
+    assert text("tok2") == ["69", "97", None]
+    assert text("tok3") == [None, "01", None]
+    assert KEY_KINDS["ntok"](v).tolist() == [2, 3, 1]
+    assert text("tok1ns") == ["12", "997", "61"]
+    assert text("tok2ns") == ["69", "01", None]
+
+
+def test_orig_artefacts_ignore_labels(small):
+    train, test, fold = small
+    real, _ = add_features(train, test, ["orig"])
+    randomized, _ = add_features(randomize_fold0_labels(train, fold), test, ["orig"])
+    cols = [c for c in real.columns if c.startswith("orig_")]
+    assert cols, "no original-data features were built"
+    pd.testing.assert_frame_equal(real[cols], randomized[cols])
 
 
 def test_check_catches_global_target_encoding(small):

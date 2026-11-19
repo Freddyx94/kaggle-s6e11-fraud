@@ -40,3 +40,7 @@ exp038,2026-11-19 08:15,LightGBM + digit keys at m = 5/20/100 (else = exp026),0.
 exp039,2026-11-19 08:17,"GLM, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp029)",0.950386,0.00319,,345,runs/exp039
 exp040,2026-11-19 08:19,"GLM boost, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp032)",0.950586,0.003225,,345,runs/exp040
 exp041,2026-11-19 08:20,"stack (nested-CV logistic): GLM boosts exp040 exp032 exp033 exp035 exp036 exp028, GLMs exp039 exp031 exp029 exp030 exp027, LightGBM+keys exp026 exp038, XGBoost+keys exp037, raw exp020 exp021 exp024",0.95071,0.003248,0.95106,,runs/exp041
+exp042,2026-11-19 08:33,"GLM, + 12 GPT-2 token keys of amount/balance integer parts (119 keys, m = 5/20/100; else = exp039)",0.950353,0.003206,,381,runs/exp042
+exp043,2026-11-19 08:35,"GLM, + 23 original-data features: value-in-original flags, copied-pair flags, counts (else = exp042)",0.950327,0.003219,,404,runs/exp043
+exp044,2026-11-19 08:38,"GLM boost, + GPT-2 token keys (119 keys) + 23 original-data features (else = exp040)",0.950531,0.003249,,404,runs/exp044
+exp045,2026-11-19 08:38,"stack (nested-CV logistic) of 20 runs: exp041's 17 + GLMs exp042 (token keys), exp043 (+ original-data features), GLM boost exp044 (both)",0.950748,0.003219,0.95114,,runs/exp045
