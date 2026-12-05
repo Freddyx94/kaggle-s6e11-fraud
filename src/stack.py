@@ -3,11 +3,12 @@
     python -m src.stack exp026 exp028 exp031 --change "stack: ..."
 
 * Each member's predictions are turned into log-odds and the stacker learns one weight per
-  member (plus an intercept). Unlike blend.py's grid search this scales to many members.
+  member (plus an intercept), so it scales to many members.
 * Nested CV: for each fold k the stacker is fitted on the other folds' out-of-fold predictions
   and scores fold k, so the stack's CV is as honest as its members'.
 * Test: a stacker fitted on all out-of-fold rows, applied to the members' test predictions.
-* Members must be model runs (probabilities); blends (rank scores) and stacks are rejected.
+* Members must be model runs (probabilities); blends (rank scores, from the removed blend.py)
+  and stacks are rejected.
 * Saved like any run: runs/<exp_id>/, a row in experiments.csv, root submission.csv only if
   it beats the best CV so far.
 """
@@ -21,8 +22,11 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
 from . import config as C
-from .blend import fold_aucs
 from .experiments import next_exp_id, save_run
+
+
+def fold_aucs(y, pred, fold) -> list[float]:
+    return [roc_auc_score(y[fold == k], pred[fold == k]) for k in range(C.N_FOLDS)]
 
 
 def log_odds(p) -> np.ndarray:

@@ -1,15 +1,16 @@
 """Per-run artifacts + the experiments.csv log.
 
 Each run writes runs/<exp_id>/:
-    oof.csv                 id, fold, is_fraud, oof   (out-of-fold predictions, for blending/stacking)
+    oof.csv                 id, fold, is_fraud, oof   (out-of-fold predictions, for stacking)
     submission.csv          id, is_fraud              (mean of the 5 fold models on test)
     params.json             everything needed to reproduce the run
     feature_importance.csv  mean gain share over folds
 
 The root submission.csv is replaced only when a run beats the best CV AUC so far.
 
-experiments.csv gets one row per run. public_lb stays empty until you submit, then:
-    python -m src.experiments --lb exp001 0.91234
+experiments.csv gets one row per run. public_lb / private_lb stay empty until Kaggle scores it:
+    python -m src.experiments --lb exp001 0.91234        public leaderboard
+    python -m src.experiments --private exp001 0.91111   private leaderboard (after the competition)
 Compare runs fold by fold against a reference run:
     python -m src.experiments --compare exp002 exp009 exp010
 """
@@ -23,17 +24,19 @@ import pandas as pd
 
 from . import config as C
 
-LOG_COLUMNS = ["exp_id", "date", "change", "cv_auc", "cv_std", "public_lb", "n_features", "run_dir"]
+LOG_COLUMNS = ["exp_id", "date", "change", "cv_auc", "cv_std", "public_lb", "private_lb", "n_features", "run_dir"]
 
 
 def read_log() -> pd.DataFrame:
     if C.EXPERIMENTS_CSV.exists():
-        return _tidy(pd.read_csv(C.EXPERIMENTS_CSV, dtype={"public_lb": "float64"}))
+        return _tidy(pd.read_csv(C.EXPERIMENTS_CSV, dtype={"public_lb": "float64", "private_lb": "float64"}))
     return pd.DataFrame(columns=LOG_COLUMNS)
 
 
 def _tidy(log: pd.DataFrame) -> pd.DataFrame:
-    """Whole-number n_features, blank for blends (which have no feature count)."""
+    """Columns in LOG_COLUMNS order (private_lb added to older logs); whole-number n_features,
+    blank for blends and stacks (which have no feature count)."""
+    log = log.reindex(columns=LOG_COLUMNS)
     return log.assign(n_features=pd.to_numeric(log["n_features"]).astype("Int64"))
 
 
@@ -71,7 +74,7 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
     if is_best:  # the root submission.csv always holds the best-CV run
         sub.to_csv(C.SUBMISSION_CSV, index=False)
 
-    importances = [i["importance"] for i in result["infos"] if "importance" in i]  # blends have none
+    importances = [i["importance"] for i in result["infos"] if "importance" in i]  # blends and stacks have none
     if importances:
         imp = pd.concat(importances, axis=1).mean(axis=1)
         (imp / imp.sum()).sort_values(ascending=False).rename("gain_share").to_csv(
@@ -83,7 +86,7 @@ def save_run(exp_id: str, change: str, train: pd.DataFrame, test: pd.DataFrame, 
 
     row = dict(exp_id=exp_id, date=datetime.now().strftime("%Y-%m-%d %H:%M"), change=change,
                cv_auc=round(result["oof_auc"], 6), cv_std=round(float(np.std(result["fold_aucs"])), 6),
-               public_lb=np.nan, n_features=result["infos"][0].get("n_features", np.nan), run_dir=f"runs/{exp_id}")
+               public_lb=np.nan, private_lb=np.nan, n_features=result["infos"][0].get("n_features", np.nan), run_dir=f"runs/{exp_id}")
     log = read_log()
     log = pd.DataFrame([row]) if log.empty else pd.concat([log, pd.DataFrame([row])], ignore_index=True)
     log = _tidy(log[LOG_COLUMNS])
@@ -104,21 +107,24 @@ def compare(ref: str, others: list[str]) -> None:
         print(f"{e}: mean {d.mean():+.5f}, better on {(d > 0).sum()}/{len(d)} folds")
 
 
-def set_public_lb(exp_id: str, score: float) -> None:
+def set_score(exp_id: str, column: str, score: float) -> None:
+    """Record a leaderboard score (public_lb or private_lb) for one run."""
     log = read_log()
     assert (log["exp_id"] == exp_id).any(), f"{exp_id} not in {C.EXPERIMENTS_CSV.name}"
-    log.loc[log["exp_id"] == exp_id, "public_lb"] = score
+    log.loc[log["exp_id"] == exp_id, column] = score
     log.to_csv(C.EXPERIMENTS_CSV, index=False)
     print(log.to_string(index=False))
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Record a public LB score, or compare runs fold by fold")
+    ap = argparse.ArgumentParser(description="Record a leaderboard score, or compare runs fold by fold")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--lb", nargs=2, metavar=("EXP_ID", "SCORE"), help="record a public LB score")
+    mode.add_argument("--private", nargs=2, metavar=("EXP_ID", "SCORE"), help="record a private LB score")
     mode.add_argument("--compare", nargs="+", metavar="EXP_ID", help="reference run first, then runs to compare")
     a = ap.parse_args()
-    if a.lb:
-        set_public_lb(a.lb[0], float(a.lb[1]))
+    if a.lb or a.private:
+        exp_id, score = a.lb or a.private
+        set_score(exp_id, "public_lb" if a.lb else "private_lb", float(score))
     else:
         compare(a.compare[0], a.compare[1:])

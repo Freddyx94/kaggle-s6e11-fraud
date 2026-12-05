@@ -1,10 +1,12 @@
-"""Leakage tests for the CV loop, the in-fold target encoder and each model.
+"""Leakage tests for the CV loop, the in-fold digit-key encoder and each model, plus checks of the
+key construction itself.
 
 Core check: fold k's validation predictions must not depend on fold k's validation labels.
 Fold 0 is trained twice - with the real labels, and with fold 0's labels replaced by random
-ones - and its validation predictions must be identical. Run for every model: for CatBoost this
-also covers its built-in categorical target statistics. Positive control: target encoding
-computed on all train rows before splitting (the classic leak) must be caught by the same check.
+ones - and its validation predictions must be identical. Run for every model, fed the in-fold
+encoded digit keys as in the final runs; for CatBoost this also covers its built-in categorical
+target statistics. Positive control: target encoding computed on all train rows before splitting
+(the classic leak) must be caught by the same check.
 
     .venv/bin/python -m pytest -q
 """
@@ -17,10 +19,10 @@ from sklearn.preprocessing import TargetEncoder
 from src import config as C
 from src.cv import get_folds, run_cv
 from src.data import FEATURES, load_data
-from src.features import KEY_KINDS, InFoldKeyEncoder, InFoldTargetEncoder, add_digit_keys, add_features
+from src.features import KEY_KINDS, InFoldKeyEncoder, add_digit_keys, add_features
 from src.models import make_catboost, make_glm, make_glm_boost, make_lgbm, make_xgb_glm_boost, make_xgboost
 
-TE_COLS = ["merchant_category", "card_age_months"]  # one categorical, one numeric-as-category
+TE_COLS = ["merchant_category", "card_age_months"]  # positive control: encoded the wrong (global) way
 FAST_LGB = dict(learning_rate=0.1, num_leaves=15, deterministic=True, force_row_wise=True, num_threads=4)
 FAST_CAT = dict(learning_rate=0.1, depth=4, thread_count=4)
 FAST_XGB = dict(learning_rate=0.1, max_depth=4, nthread=4)
@@ -74,19 +76,11 @@ def global_target_encoding(train, test):
 @pytest.mark.parametrize("model", list(MODELS))
 def test_fold_predictions_ignore_validation_labels(small, model):
     train, test, fold = small
-    te = InFoldTargetEncoder(TE_COLS)
-    real = fold0_valid_preds(train, test, fold, FEATURES, te, model)
-    randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, FEATURES, te, model)
-    assert np.isfinite(real).all() and real.std() > 0, "fold 0 produced no usable predictions"
-    np.testing.assert_array_equal(real, randomized)
-
-
-def test_key_encoding_ignores_validation_labels(small):
-    train, test, fold = small
     train, test, key_cols = add_digit_keys(train, test)
-    enc = InFoldKeyEncoder(key_cols)
-    real = fold0_valid_preds(train, test, fold, FEATURES + key_cols, enc)
-    randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, FEATURES + key_cols, enc)
+    enc = InFoldKeyEncoder(key_cols, m=(5.0, 20.0, 100.0))
+    features = FEATURES + key_cols
+    real = fold0_valid_preds(train, test, fold, features, enc, model)
+    randomized = fold0_valid_preds(randomize_fold0_labels(train, fold), test, fold, features, enc, model)
     assert np.isfinite(real).all() and real.std() > 0, "fold 0 produced no usable predictions"
     np.testing.assert_array_equal(real, randomized)
 

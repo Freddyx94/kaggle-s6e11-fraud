@@ -1,52 +1,52 @@
-exp_id,date,change,cv_auc,cv_std,public_lb,n_features,run_dir
-exp001,2026-11-17 08:43,"LightGBM baseline: 24 raw features, native categoricals, lr 0.05, 31 leaves, ES 200",0.946503,0.003123,0.94655,24,runs/exp001
-exp002,2026-11-17 09:10,learning rate 0.05 -> 0.02 (else = exp001),0.946695,0.003195,,24,runs/exp002
-exp003,2026-11-17 09:23,"+ in-fold TE of merchant_risk_score, velocity_score (else = exp002)",0.946585,0.003191,,26,runs/exp003
-exp004,2026-11-18 08:58,"CatBoost: lr 0.05, depth 6, l2 3, native categoricals, 24 raw features",0.946094,0.002879,,24,runs/exp004
-exp005,2026-11-18 08:58,"blend: LightGBM exp002 + CatBoost exp004 (rank average, OOF-chosen weights)",0.94699,0.003073,,,runs/exp005
-exp006,2026-11-18 08:59,"blend: exp002 + exp003 (LGBM with TE) + exp004 (CatBoost), rank average",0.947114,0.003082,0.94737,,runs/exp006
-exp007,2026-11-18 09:16,"XGBoost: lr 0.03, depth 6, mcw 5, subsample 0.8, colsample 0.7, native categoricals, 24 raw features",0.946527,0.00326,,24,runs/exp007
-exp008,2026-11-18 09:17,"blend: exp002 + exp003 + exp004 + exp007 (XGBoost), rank average",0.947159,0.00311,,,runs/exp008
-exp009,2026-11-18 09:23,+ spend_ratio = amount_usd / account_balance_usd (else = exp002),0.946562,0.003178,,25,runs/exp009
-exp010,2026-11-18 09:25,+ amount_vs_category = amount_usd / median amount of its merchant_category (else = exp002),0.946705,0.003134,,25,runs/exp010
-exp011,2026-11-18 09:27,"+ count of each merchant_risk_score and velocity_score value, train+test (else = exp002)",0.946556,0.003244,,26,runs/exp011
-exp012,2026-11-18 10:52,num_leaves 31 -> 63 (else = exp002),0.946233,0.003178,,24,runs/exp012
-exp013,2026-11-18 10:54,num_leaves 31 -> 15 (else = exp002),0.947018,0.003239,,24,runs/exp013
-exp014,2026-11-18 10:55,min_child_samples 100 -> 300 (else = exp002),0.946725,0.003238,,24,runs/exp014
-exp015,2026-11-18 10:57,feature_fraction 0.8 -> 0.5 (else = exp002),0.947023,0.003106,,24,runs/exp015
-exp016,2026-11-18 11:00,"num_leaves 15 + feature_fraction 0.5 (exp013 + exp015 combined, else = exp002)",0.947436,0.003156,,24,runs/exp016
-exp017,2026-11-18 11:02,"blend: exp016 (tuned LGBM) + exp003 (LGBM+TE) + exp004 (CatBoost) + exp007 (XGBoost), rank average",0.947511,0.003126,0.94817,,runs/exp017
-exp018,2026-11-18 13:33,num_leaves 15 -> 7 (else = exp016),0.947583,0.003151,,24,runs/exp018
-exp019,2026-11-18 13:35,feature_fraction 0.5 -> 0.3 (else = exp016),0.947629,0.003027,,24,runs/exp019
-exp020,2026-11-18 13:39,"num_leaves 7 + feature_fraction 0.3 (exp018 + exp019 combined, else = exp016)",0.947775,0.003016,,24,runs/exp020
-exp021,2026-11-18 13:59,XGBoost max_depth 6 -> 4 (else = exp007),0.947248,0.003354,,24,runs/exp021
-exp022,2026-11-18 14:00,XGBoost colsample_bytree 0.7 -> 0.5 (else = exp007),0.946735,0.003218,,24,runs/exp022
-exp023,2026-11-18 14:01,"blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost), rank average",0.947833,0.003099,,,runs/exp023
-exp024,2026-11-18 14:21,CatBoost depth 6 -> 4 (else = exp004),0.946731,0.002926,,24,runs/exp024
-exp025,2026-11-18 14:21,"blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost) + exp024 (tuned CatBoost), rank average",0.947849,0.003072,,,runs/exp025
-exp026,2026-11-19 07:45,"+ in-fold TE (m=20) of 95 digit keys: exact value, integer part, tens, 0.1 step, cents, decimal digits, last integer digit, leading digits (else = exp020)",0.949736,0.003523,,119,runs/exp026
-exp027,2026-11-19 07:48,GLM: L2 logistic (C=0.01) on 95 in-fold digit-key TEs (log-odds) + raw columns + one-hot categoricals,0.950058,0.00329,,119,runs/exp027
-exp028,2026-11-19 07:49,"GLM boost: exp026 LightGBM (7 leaves, ff 0.3) starting from the in-fold GLM's log-odds (GLM as exp027)",0.950433,0.003275,,119,runs/exp028
-exp029,2026-11-19 07:53,"GLM, keys encoded at m = 5, 20 and 100 (else = exp027)",0.950319,0.003213,,309,runs/exp029
-exp030,2026-11-19 07:54,GLM + cubic splines (8 knots) of each raw numeric column on its quantile scale (else = exp027),0.950149,0.003244,,119,runs/exp030
-exp031,2026-11-19 07:55,"GLM, keys at m = 5/20/100 + splines (8 knots) (else = exp027)",0.950393,0.003195,,309,runs/exp031
-exp032,2026-11-19 07:58,"GLM boost, keys at m = 5/20/100 for GLM and trees (else = exp028)",0.950538,0.003234,,309,runs/exp032
-exp033,2026-11-19 08:00,"GLM boost, keys at m = 5/20/100, GLM with splines (8 knots) = exp031's GLM (else = exp028)",0.950513,0.003168,,309,runs/exp033
-exp034,2026-11-19 08:00,"stack (nested-CV logistic on log-odds): GLM boosts exp032 exp033 exp028, GLMs exp031 exp029 exp030 exp027, LightGBM+keys exp026, raw LightGBM exp020, XGBoost exp021, CatBoost exp024",0.950662,0.00326,,,runs/exp034
-exp035,2026-11-19 08:04,"GLM boost, training rows start from 5-fold cross-fitted GLM log-odds instead of in-sample (else = exp032)",0.950535,0.003226,,309,runs/exp035
-exp036,2026-11-19 08:07,"GLM boost with spline GLM, training rows start from 5-fold cross-fitted GLM log-odds (else = exp033)",0.950548,0.003201,,309,runs/exp036
-exp037,2026-11-19 08:11,"XGBoost (tuned, depth 4) + in-fold TE (m=20) of 95 digit keys (else = exp021)",0.949502,0.003507,,119,runs/exp037
-exp038,2026-11-19 08:15,LightGBM + digit keys at m = 5/20/100 (else = exp026),0.949707,0.003494,,309,runs/exp038
-exp039,2026-11-19 08:17,"GLM, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp029)",0.950386,0.00319,,345,runs/exp039
-exp040,2026-11-19 08:19,"GLM boost, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp032)",0.950586,0.003225,,345,runs/exp040
-exp041,2026-11-19 08:20,"stack (nested-CV logistic): GLM boosts exp040 exp032 exp033 exp035 exp036 exp028, GLMs exp039 exp031 exp029 exp030 exp027, LightGBM+keys exp026 exp038, XGBoost+keys exp037, raw exp020 exp021 exp024",0.95071,0.003248,0.95106,,runs/exp041
-exp042,2026-11-19 08:33,"GLM, + 12 GPT-2 token keys of amount/balance integer parts (119 keys, m = 5/20/100; else = exp039)",0.950353,0.003206,,381,runs/exp042
-exp043,2026-11-19 08:35,"GLM, + 23 original-data features: value-in-original flags, copied-pair flags, counts (else = exp042)",0.950327,0.003219,,404,runs/exp043
-exp044,2026-11-19 08:38,"GLM boost, + GPT-2 token keys (119 keys) + 23 original-data features (else = exp040)",0.950531,0.003249,,404,runs/exp044
-exp045,2026-11-19 08:38,"stack (nested-CV logistic) of 20 runs: exp041's 17 + GLMs exp042 (token keys), exp043 (+ original-data features), GLM boost exp044 (both)",0.950748,0.003219,0.95114,,runs/exp045
-exp046,2026-11-19 09:03,"GLM boost with the write-up's trees: 4 leaves, feature_fraction 0.5, learning rate 0.03 (else = exp044)",0.9505,0.00324,,404,runs/exp046
-exp047,2026-11-19 09:08,"GLM boost with XGBoost trees (depth 2, as in the write-up); GLM and features as exp044",0.95059,0.003229,,404,runs/exp047
-exp048,2026-11-19 09:08,stack (nested-CV logistic) of 22 runs: exp045's 20 + GLM boosts exp046 (4 leaves) and exp047 (XGBoost depth 2),0.950783,0.003225,0.95118,,runs/exp048
-exp049,2026-11-19 09:22,"GLM, keys at five smoothing levels m = 1/5/20/100/500 (else = exp043)",0.950303,0.003254,,642,runs/exp049
-exp050,2026-11-19 09:23,"GLM, stronger L2: C 0.01 -> 0.003 (else = exp043)",0.950293,0.003222,,404,runs/exp050
-exp051,2026-11-19 09:25,"GLM, weaker L2: C 0.01 -> 0.03 (else = exp043)",0.950285,0.003207,,404,runs/exp051
+exp_id,date,change,cv_auc,cv_std,public_lb,private_lb,n_features,run_dir
+exp001,2026-11-17 08:43,"LightGBM baseline: 24 raw features, native categoricals, lr 0.05, 31 leaves, ES 200",0.946503,0.003123,0.94655,,24,runs/exp001
+exp002,2026-11-17 09:10,learning rate 0.05 -> 0.02 (else = exp001),0.946695,0.003195,,,24,runs/exp002
+exp003,2026-11-17 09:23,"+ in-fold TE of merchant_risk_score, velocity_score (else = exp002)",0.946585,0.003191,,,26,runs/exp003
+exp004,2026-11-18 08:58,"CatBoost: lr 0.05, depth 6, l2 3, native categoricals, 24 raw features",0.946094,0.002879,,,24,runs/exp004
+exp005,2026-11-18 08:58,"blend: LightGBM exp002 + CatBoost exp004 (rank average, OOF-chosen weights)",0.94699,0.003073,,,,runs/exp005
+exp006,2026-11-18 08:59,"blend: exp002 + exp003 (LGBM with TE) + exp004 (CatBoost), rank average",0.947114,0.003082,0.94737,,,runs/exp006
+exp007,2026-11-18 09:16,"XGBoost: lr 0.03, depth 6, mcw 5, subsample 0.8, colsample 0.7, native categoricals, 24 raw features",0.946527,0.00326,,,24,runs/exp007
+exp008,2026-11-18 09:17,"blend: exp002 + exp003 + exp004 + exp007 (XGBoost), rank average",0.947159,0.00311,,,,runs/exp008
+exp009,2026-11-18 09:23,+ spend_ratio = amount_usd / account_balance_usd (else = exp002),0.946562,0.003178,,,25,runs/exp009
+exp010,2026-11-18 09:25,+ amount_vs_category = amount_usd / median amount of its merchant_category (else = exp002),0.946705,0.003134,,,25,runs/exp010
+exp011,2026-11-18 09:27,"+ count of each merchant_risk_score and velocity_score value, train+test (else = exp002)",0.946556,0.003244,,,26,runs/exp011
+exp012,2026-11-18 10:52,num_leaves 31 -> 63 (else = exp002),0.946233,0.003178,,,24,runs/exp012
+exp013,2026-11-18 10:54,num_leaves 31 -> 15 (else = exp002),0.947018,0.003239,,,24,runs/exp013
+exp014,2026-11-18 10:55,min_child_samples 100 -> 300 (else = exp002),0.946725,0.003238,,,24,runs/exp014
+exp015,2026-11-18 10:57,feature_fraction 0.8 -> 0.5 (else = exp002),0.947023,0.003106,,,24,runs/exp015
+exp016,2026-11-18 11:00,"num_leaves 15 + feature_fraction 0.5 (exp013 + exp015 combined, else = exp002)",0.947436,0.003156,,,24,runs/exp016
+exp017,2026-11-18 11:02,"blend: exp016 (tuned LGBM) + exp003 (LGBM+TE) + exp004 (CatBoost) + exp007 (XGBoost), rank average",0.947511,0.003126,0.94817,,,runs/exp017
+exp018,2026-11-18 13:33,num_leaves 15 -> 7 (else = exp016),0.947583,0.003151,,,24,runs/exp018
+exp019,2026-11-18 13:35,feature_fraction 0.5 -> 0.3 (else = exp016),0.947629,0.003027,,,24,runs/exp019
+exp020,2026-11-18 13:39,"num_leaves 7 + feature_fraction 0.3 (exp018 + exp019 combined, else = exp016)",0.947775,0.003016,,,24,runs/exp020
+exp021,2026-11-18 13:59,XGBoost max_depth 6 -> 4 (else = exp007),0.947248,0.003354,,,24,runs/exp021
+exp022,2026-11-18 14:00,XGBoost colsample_bytree 0.7 -> 0.5 (else = exp007),0.946735,0.003218,,,24,runs/exp022
+exp023,2026-11-18 14:01,"blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost), rank average",0.947833,0.003099,,,,runs/exp023
+exp024,2026-11-18 14:21,CatBoost depth 6 -> 4 (else = exp004),0.946731,0.002926,,,24,runs/exp024
+exp025,2026-11-18 14:21,"blend: exp020 (tuned LightGBM) + exp021 (tuned XGBoost) + exp024 (tuned CatBoost), rank average",0.947849,0.003072,,,,runs/exp025
+exp026,2026-11-19 07:45,"+ in-fold TE (m=20) of 95 digit keys: exact value, integer part, tens, 0.1 step, cents, decimal digits, last integer digit, leading digits (else = exp020)",0.949736,0.003523,,,119,runs/exp026
+exp027,2026-11-19 07:48,GLM: L2 logistic (C=0.01) on 95 in-fold digit-key TEs (log-odds) + raw columns + one-hot categoricals,0.950058,0.00329,,,119,runs/exp027
+exp028,2026-11-19 07:49,"GLM boost: exp026 LightGBM (7 leaves, ff 0.3) starting from the in-fold GLM's log-odds (GLM as exp027)",0.950433,0.003275,,,119,runs/exp028
+exp029,2026-11-19 07:53,"GLM, keys encoded at m = 5, 20 and 100 (else = exp027)",0.950319,0.003213,,,309,runs/exp029
+exp030,2026-11-19 07:54,GLM + cubic splines (8 knots) of each raw numeric column on its quantile scale (else = exp027),0.950149,0.003244,,,119,runs/exp030
+exp031,2026-11-19 07:55,"GLM, keys at m = 5/20/100 + splines (8 knots) (else = exp027)",0.950393,0.003195,,,309,runs/exp031
+exp032,2026-11-19 07:58,"GLM boost, keys at m = 5/20/100 for GLM and trees (else = exp028)",0.950538,0.003234,,,309,runs/exp032
+exp033,2026-11-19 08:00,"GLM boost, keys at m = 5/20/100, GLM with splines (8 knots) = exp031's GLM (else = exp028)",0.950513,0.003168,,,309,runs/exp033
+exp034,2026-11-19 08:00,"stack (nested-CV logistic on log-odds): GLM boosts exp032 exp033 exp028, GLMs exp031 exp029 exp030 exp027, LightGBM+keys exp026, raw LightGBM exp020, XGBoost exp021, CatBoost exp024",0.950662,0.00326,,,,runs/exp034
+exp035,2026-11-19 08:04,"GLM boost, training rows start from 5-fold cross-fitted GLM log-odds instead of in-sample (else = exp032)",0.950535,0.003226,,,309,runs/exp035
+exp036,2026-11-19 08:07,"GLM boost with spline GLM, training rows start from 5-fold cross-fitted GLM log-odds (else = exp033)",0.950548,0.003201,,,309,runs/exp036
+exp037,2026-11-19 08:11,"XGBoost (tuned, depth 4) + in-fold TE (m=20) of 95 digit keys (else = exp021)",0.949502,0.003507,,,119,runs/exp037
+exp038,2026-11-19 08:15,LightGBM + digit keys at m = 5/20/100 (else = exp026),0.949707,0.003494,,,309,runs/exp038
+exp039,2026-11-19 08:17,"GLM, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp029)",0.950386,0.00319,,,345,runs/exp039
+exp040,2026-11-19 08:19,"GLM boost, + 12 keys: last 2/3 integer digits, printed length (107 keys, m = 5/20/100; else = exp032)",0.950586,0.003225,,,345,runs/exp040
+exp041,2026-11-19 08:20,"stack (nested-CV logistic): GLM boosts exp040 exp032 exp033 exp035 exp036 exp028, GLMs exp039 exp031 exp029 exp030 exp027, LightGBM+keys exp026 exp038, XGBoost+keys exp037, raw exp020 exp021 exp024",0.95071,0.003248,0.95106,,,runs/exp041
+exp042,2026-11-19 08:33,"GLM, + 12 GPT-2 token keys of amount/balance integer parts (119 keys, m = 5/20/100; else = exp039)",0.950353,0.003206,,,381,runs/exp042
+exp043,2026-11-19 08:35,"GLM, + 23 original-data features: value-in-original flags, copied-pair flags, counts (else = exp042)",0.950327,0.003219,,,404,runs/exp043
+exp044,2026-11-19 08:38,"GLM boost, + GPT-2 token keys (119 keys) + 23 original-data features (else = exp040)",0.950531,0.003249,,,404,runs/exp044
+exp045,2026-11-19 08:38,"stack (nested-CV logistic) of 20 runs: exp041's 17 + GLMs exp042 (token keys), exp043 (+ original-data features), GLM boost exp044 (both)",0.950748,0.003219,0.95114,,,runs/exp045
+exp046,2026-11-19 09:03,"GLM boost with the write-up's trees: 4 leaves, feature_fraction 0.5, learning rate 0.03 (else = exp044)",0.9505,0.00324,,,404,runs/exp046
+exp047,2026-11-19 09:08,"GLM boost with XGBoost trees (depth 2, as in the write-up); GLM and features as exp044",0.95059,0.003229,,,404,runs/exp047
+exp048,2026-11-19 09:08,stack (nested-CV logistic) of 22 runs: exp045's 20 + GLM boosts exp046 (4 leaves) and exp047 (XGBoost depth 2),0.950783,0.003225,0.95118,,,runs/exp048
+exp049,2026-11-19 09:22,"GLM, keys at five smoothing levels m = 1/5/20/100/500 (else = exp043)",0.950303,0.003254,,,642,runs/exp049
+exp050,2026-11-19 09:23,"GLM, stronger L2: C 0.01 -> 0.003 (else = exp043)",0.950293,0.003222,,,404,runs/exp050
+exp051,2026-11-19 09:25,"GLM, weaker L2: C 0.01 -> 0.03 (else = exp043)",0.950285,0.003207,,,404,runs/exp051

@@ -13,7 +13,7 @@ def get_folds(train: pd.DataFrame) -> np.ndarray:
     """Fold id (0..N_FOLDS-1) for every train row.
 
     Created once and saved to data/folds.csv, so every experiment - and every OOF file you
-    blend later - uses exactly the same split.
+    stack later - uses exactly the same split.
     """
     if C.FOLDS_CSV.exists():
         saved = pd.read_csv(C.FOLDS_CSV)
